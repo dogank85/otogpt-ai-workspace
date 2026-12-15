@@ -66,14 +66,30 @@ Rules:
 - **Date first, km second.** Km is optional; without km we remind by date only and show a
   soft prompt "Kilometrenizi ekleyin, daha doğru hatırlatalım" (B2C) — never block.
 - Km entered by the user is stored as a dated **odometer reading**; projected km uses the
-  average of the last readings (no telematics in v1).
+  average of the last readings (no telematics in v1); km-projected reminders need at least
+  two readings at least 14 days apart, otherwise the reminder is date-only.
 - Intervals are **defaults by reminder type**, editable per vehicle by B2C users and by
   admins globally. Manufacturer-specific schedules are not in v1.
 - One push per reminder per lead time, max **1 reminder push per user per day**
   (bundle the rest in the in-app list), quiet hours 21:00–09:00 Istanbul time.
 - Every push respects OS permission and an in-app opt-out toggle per reminder type.
 - B2B: if the driver has no right for the target service, the CTA is
-  "Filo yöneticinden talep et" instead of booking.
+  "Filo yöneticinden talep et" instead of booking. **v1 outcome:** an info sheet telling
+  the driver to ask their fleet manager (no in-app request flow yet — that is the
+  fleet-manager v2 item).
+- **Location for the supply rule:** the user's district from their last station search /
+  map position; if unknown, the CTA defaults to "notify me". Radius 25 km.
+
+**Who can edit what (v1):**
+
+| Input | B2C owner | B2B fleet driver |
+| --- | --- | --- |
+| Odometer reading (km) | add | add (stored as a reading; fleet vehicle fields stay read-only) |
+| Last service / last oil change date | edit | edit (own reminder inputs only) |
+| Muayene date | edit | read-only if the fleet provides it, else edit |
+| Policy dates | via existing Poliçe ekle | via existing Poliçe ekle |
+| Per-vehicle intervals | edit | read-only (fleet/admin defaults) |
+| Opt-out per reminder type | yes | yes |
 
 ## 5. User experience (v1)
 
@@ -110,7 +126,8 @@ API (.NET)
       B2B drivers can add odometer readings but cannot change fleet-owned vehicle fields.
 - [ ] `GET /vehicles/{id}/reminders` returns upcoming reminders with type, due date,
       due km (nullable), status and `deepLink`.
-- [ ] A scheduled job (daily, 08:00 Europe/Istanbul) computes due reminders and enqueues
+- [ ] A scheduled job (daily, 08:00 Europe/Istanbul) computes due reminders and queues
+      pushes for release at 09:00 (end of quiet hours); it
       pushes; it is **idempotent** (re-running the same day sends nothing twice).
 - [ ] Push frequency cap (1/user/day), quiet hours and per-type opt-out are enforced in
       the API, with unit tests for each rule.
@@ -134,19 +151,28 @@ Admin (React)
 Cross-cutting
 - [ ] No client calls Supabase for reminder data (verified in review).
 - [ ] Sentry captures job failures; job logs contain no PII.
+- [ ] Delivery is safe under concurrency and retries: the daily cap is enforced atomically
+      (one dispatcher or a DB-level unique key per user/day), each push has an idempotency
+      key so a crash after FCM accepts it does not resend, and eligibility (vehicle still
+      assigned to this driver, opt-out) is re-checked at send time.
+- [ ] Reminder tables are not readable/writable by client roles through Supabase
+      (RLS denies `anon`/`authenticated`); verified in the migration task.
+- [ ] Analytics events emitted by the API: `reminder_sent`, `reminder_opened`,
+      `reminder_cta_tapped` (with CTA kind), `notify_me_requested`; admin shows the funnel
+      and the demand-signal table by district.
 - [ ] All new code has tests; CI green; SonarQube quality gate passes.
 
 ## 8. Success metrics
 
 | Metric | Target (first 60 days) |
 | --- | --- |
-| **North star:** reminder → booking/quote conversion within 14 days | ≥ 8% of reminders sent |
+| **North star:** reminder → in-app booking/quote conversion within 14 days (attributed when the CTA was tapped; TÜVTÜRK links and "notify me" excluded) | ≥ 8% of reminders sent |
 | Push open rate (reminders) | ≥ 20% |
 | Vehicles with at least one reminder input added | ≥ 30% of active B2C vehicles |
 | Vehicles with km entered | ≥ 15% (tells us if km-based reminders are viable) |
 | Demand signals collected ("notify me when a station opens") | Reported weekly by district to partnerships — no target, it is a discovery metric |
 | Guardrail: reminder opt-out rate | ≤ 5% |
-| Guardrail: push permission revoked after a reminder | no increase vs baseline |
+| Guardrail: push opt-out in app settings after a reminder | no increase vs baseline |
 
 ## 9. Open questions (asked by e-mail on 15 Dec; spec uses the safe default)
 

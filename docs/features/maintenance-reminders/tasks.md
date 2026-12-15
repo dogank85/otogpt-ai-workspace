@@ -129,6 +129,9 @@ Endpoints, the reminder calculation, the job, any change to the Policy schema.
   Rolling it back (`Down`) works.
 - Seeded `ReminderDefault` values match spec §4 exactly, including both Inspection rows.
 - `DemandSignal` has no column that identifies a user, vehicle or device.
+- RLS is enabled on every new reminder table and denies `anon` and `authenticated` (no
+  client Supabase access, X-1). The migration includes the policies; an integration test
+  queries as `authenticated` and gets no rows/permission denied.
 - Inserting a second `ReminderDispatch` with the same unique key fails. This is the basis
   for API-3 idempotency.
 - No policy date column is added (API-5).
@@ -227,8 +230,8 @@ Calculate each vehicle's reminders and implement the two `GET` endpoints.
   `dueDate`, `dueKm?`, `status` and the active lead time.
   - Periodic maintenance and oil change: due at whichever comes first, date or km.
   - Without km, the reminder is by date only and `missingInputs` includes `Km`.
-  - Projected km: the average daily km across the last readings. Needs at least 2 readings,
-    otherwise there is no km projection.
+  - Projected km: the average daily km across the last readings. Needs at least 2 readings
+    **at least 14 days apart**, otherwise the reminder is date-only (no km projection).
   - Insurance comes from existing Policy rows, one reminder per active policy.
   - Inspection uses `NextInspectionDate` if entered; otherwise it is derived from the
     first-registration date and the registration type (private: first at 3 years, then
@@ -239,7 +242,7 @@ Calculate each vehicle's reminders and implement the two `GET` endpoints.
   `RequestFromFleetManager`.
 - **Supply rule (API-6):** for station CTAs (maintenance, oil, tires) check, through an
   `IStationAvailability` query over the existing Station data, for an active station
-  offering that service within 25 km of the user's last known city. If none, return
+  offering that service within 25 km of the user's district (see notes below). If none, return
   `cta.kind = NotifyWhenStationOpens`. Insurance (online quote) and muayene (TÜVTÜRK) skip
   the check.
 - The `notify-me` command handler: upserts `DemandSignal` (+1 for service × district).
@@ -257,8 +260,9 @@ Writes, pushes, metrics recording (MR-12 fills in the `dispatchId` handling).
 - Reuse the existing Policy read model. Do not add a policy cache table (API-5).
 - Muayene CTA: always `Info` with the TÜVTÜRK booking `url` and the copy "Muayene yalnızca
   TÜVTÜRK istasyonlarında yapılır" + late-fee note (spec §4). There is no in-app muayene.
-- How "last known city/district" is known (vehicle city, profile, last search) must come
-  from existing API data; if there is none, stop and ask (Open questions).
+- Location for the supply rule (spec §4): the user's district from their last station
+  search / map view, as stored by the API. If it is unknown, return `NotifyWhenStationOpens`
+  (never a station CTA on a guess).
 
 **Acceptance checks**
 - API-2: the list returns type, due date, nullable due km, status and `deepLink` for each
@@ -275,13 +279,16 @@ Writes, pushes, metrics recording (MR-12 fills in the `dispatchId` handling).
   `notify-me` call increments a `DemandSignal` row that holds no personal data.
 - API-7: inspection due dates follow registration type (private 3 + every 2 years,
   commercial yearly).
+- Unknown user district → `NotifyWhenStationOpens`.
+- Two readings fewer than 14 days apart → date-only reminder, no `dueKm`.
 
 **Tests to write**
 - Engine unit tests, table-driven: each type, date-only vs date+km, whichever-first, the km
   projection, overdue status, the seasonal dates around midnight Istanbul, completions
   moving to the next cycle, per-vehicle overrides, and muayene private vs commercial.
 - Supply-rule tests: station at 24 km vs 26 km, inactive station, station without the
-  service.
+  service, unknown district.
+- Km projection tests: 1 reading, 2 readings 13 vs 14 days apart.
 - Handler tests: authorization, B2B CTA, flag off, `notify-me` stores no personal data.
 
 **Done when**
@@ -303,11 +310,14 @@ per-type push opt-out.
 **Scope (in)**
 - Command handlers and FluentValidation validators for `PUT reminder-inputs`,
   `POST odometer-readings`, `POST …/complete` and `PUT /me/reminder-preferences`.
-- Permissions:
-  - B2C owners can edit all inputs, including per-vehicle interval overrides.
-  - B2B drivers can add odometer readings, set reminder dates and mark reminders done for
-    their assigned vehicle. They **cannot** change fleet-owned vehicle fields or interval
-    overrides.
+- Permissions follow the spec §4 **"Who can edit what"** matrix:
+  - B2C owners: add odometer readings; edit last service/oil dates, muayene date and
+    per-vehicle intervals; opt-out per type.
+  - B2B drivers (assigned vehicle only): add odometer readings (fleet vehicle fields stay
+    read-only); edit their own last service/oil dates; edit the muayene date **only if the
+    fleet does not provide it** (else read-only); per-vehicle intervals read-only; opt-out
+    per type; mark reminders done.
+  - Policy dates: only through the existing Poliçe ekle flow (not these endpoints).
 - Mark-as-done writes a `ReminderCompletion`. If a km value is given, it also adds an
   `OdometerReading`. For service and oil reminders it updates the matching "last" date/km
   so the next cycle is calculated (spec §5.5).
@@ -329,12 +339,14 @@ Mobile UI, admin defaults, metrics events (MR-12 adds them in the same handlers)
 - API-1: an authorized B2C user can create and update every input. Another user's vehicle
   is rejected. A B2B driver can add odometer readings, and an attempt to change a
   fleet-owned field or an interval override returns `403`.
+- Every cell of the spec §4 "Who can edit what" matrix is enforced, including B2B muayene
+  date read-only when fleet-provided (`403`) and editable when not.
 - After `complete`, `GET /reminders` shows the next occurrence (backend side of MOB-4).
 - An opt-out is stored per type and reflected by `GET /me/reminder-preferences`.
 
 **Tests to write**
 - Handler unit tests for each permission case (B2C owner, B2C non-owner, B2B assigned,
-  B2B other vehicle).
+  B2B other vehicle), table-driven over the spec §4 edit matrix.
 - Validator tests.
 - Integration test: complete, then GET, returns the next cycle.
 
@@ -435,9 +447,18 @@ New UI, Sentry wiring and metrics (MR-12), SMS or e-mail.
   21:00, 08:59, 09:00), opt-out, and priority order.
 - A user with 3 due reminders gets 1 push, and the other 2 show up as `Bundled` in the feed.
 - A row is never sent twice, even with concurrent dispatchers.
+- The daily cap is enforced atomically: a single dispatcher instance (lock) or a DB unique
+  key per user per Istanbul day, so two runs cannot both send that user's push.
+- Each push carries an idempotency key (the dispatch ID); a crash after FCM accepted the
+  message but before the status update does not resend it on the next run.
+- Eligibility is re-checked at send time: vehicle still assigned to the driver / owned by
+  the user, and type not opted out — otherwise `Suppressed` with a reason.
 
 **Tests to write**
 - Policy unit tests, table-driven.
+- Concurrency test: two dispatchers, one user with 2 due rows → exactly 1 push.
+- Crash test: fake sender accepts, process "crashes" before commit → next run sends 0.
+- Eligibility tests: vehicle unassigned after queueing, opt-out after queueing → suppressed.
 - Dispatcher tests with a fake `INotificationSender`: status changes, retries, invalid
   tokens.
 - An FCM adapter test against a mocked HTTP handler (payload shape matches the MR-02
@@ -516,8 +537,8 @@ The primary CTA opens the right service screen with the vehicle preselected.
 - FCM tap handling for `getInitialMessage` (cold start) and `onMessageOpenedApp` (warm
   start), both routed through go_router.
 - CTA mapping from `cta.kind` and `cta.target` to existing routes with the vehicle
-  preselected. `RequestFromFleetManager` shows "Filo yöneticinden talep et" and uses the
-  existing request flow. `NotifyWhenStationOpens` shows "Yakınımda istasyon açılınca haber
+  preselected. `RequestFromFleetManager` shows "Filo yöneticinden talep et"; **v1 outcome is
+  an info sheet only** (spec §4) — no request is sent and no new request flow is built. `NotifyWhenStationOpens` shows "Yakınımda istasyon açılınca haber
   ver" and calls `POST …/notify-me` (then a Turkish confirmation). `Info` (muayene) shows
   the TÜVTÜRK card and opens `cta.url` in the external browser.
 - The existing **Bildirimler** (bell) screen renders reminder items and taps go to the same
@@ -537,7 +558,7 @@ Mark-as-done (MR-09). New service screens.
 **Acceptance checks**
 - MOB-2: a push tap opens the right reminder on cold start and on warm start.
 - MOB-3: each type's CTA opens the screen from spec §4. A B2B driver without the right sees
-  "Filo yöneticinden talep et".
+  "Filo yöneticinden talep et", and tapping it opens the info sheet (no API write).
 - Bell items for reminders open the same detail.
 
 **Tests to write**
@@ -668,6 +689,8 @@ Per-user views, fleet-manager features, editing anything other than defaults.
 - ADM-1: an admin can view and edit the defaults. A save shows the new audit info, and the
   page has validation errors from the API.
 - The page is reachable only from admin navigation under the existing admin permissions.
+- A funnel panel (sent → opened → CTA tapped → converted, per type and CTA kind) and the
+  demand-signal table by district render from the API, aggregate only.
 
 **Tests to write**
 - Component tests (the repo's runner, e.g. Vitest + Testing Library): render, edit, a
@@ -700,6 +723,10 @@ no PII in logs.
     handler)
   - `CtaTapped`: the `POST /reminders/events` handler
   - `InputAdded`, `KmEntered`, `OptOutChanged`: MR-04 handlers
+  - `NotifyMeRequested`: the `notify-me` handler (service × district only)
+- Analytics events emitted **by the API** (not the clients), named per spec §7:
+  `reminder_sent`, `reminder_opened`, `reminder_cta_tapped` (with `cta_kind`),
+  `notify_me_requested`. They feed the admin funnel and demand table (MR-10/MR-11).
 - Conversion: a quote or booking for the same vehicle and service category within 14 days
   of a `Sent` dispatch. Computed in the stats query (MR-10) or as a daily rollup.
 - Permission-revoked guardrail: record transitions of OS push permission from the existing
@@ -719,9 +746,12 @@ Dashboards outside the admin stats. New third-party analytics SDKs.
   no PII (checked by a log-scrubbing unit test).
 - Each spec §8 metric can be computed from stored data. List the query for each one in the
   PR.
+- `reminder_sent`, `reminder_opened`, `reminder_cta_tapped` (with CTA kind) and
+  `notify_me_requested` are emitted from the API with no PII.
 
 **Tests to write**
-- Unit tests that each handler emits the right event.
+- Unit tests that each handler emits the right event, including the four analytics event
+  names and the `cta_kind` property.
 - A test that the Sentry capture is called on job failure (mocked hub).
 - A PII-in-logs test on the job log templates.
 
@@ -853,8 +883,8 @@ enable is handed to a human.
    this workspace; read them where a task says so.
 10. **Copy.** Push and UI copy is Turkish first (English if i18n exists). Final copy needs
     PO sign-off and is recorded under each PR's "Open questions".
-11. **Supply rule location.** "Within 25 km of the user's last known city" uses data the
-    API already has (vehicle or profile city). "Notify me when one opens" stores only an
+11. **Supply rule location.** Location = the user's district from their last station
+    search / map position (spec §4); unknown → "notify me". "Notify me when one opens" stores only an
     aggregate demand signal in v1; actually notifying that user later needs a personal
     subscription and is a PO decision (not in v1).
 12. **Out of v1 (no tasks):** AI assistant on reminder data (v2), fleet-manager dashboard,

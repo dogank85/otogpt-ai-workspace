@@ -18,4 +18,6 @@ services and a small verified-facts list (muayene = TÜVTÜRK, etc.), let it rea
 the vehicle record through the .NET API (so mileage told in chat is saved), end every
 answer with an in-app next step (Bakım, Sigorta → Teklif al, station map), never invent
 urgency without history, and gate every prompt change behind an eval set of real
-questions like the three above.
+questions like the three above. The assistant follows the same rules as the reminders
+feature: station CTAs only where supply exists (else "notify me"), and fleet drivers can
+add a mileage reading but never change fleet-owned vehicle fields.

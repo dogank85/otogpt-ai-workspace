@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.mcp.json
+.codex/config.toml
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

@@ -13,9 +13,15 @@ downtime. OtoGPT already sells every one of these services, but today the app is
 What the demo app shows today (see `docs/app-map.md`):
 - The vehicle screen has **Kilometre: "Kayıtlı değil"** — we usually do not know mileage.
 - Insurance already invites "add your policy and see how many days are left until expiry",
-  so expiry-date thinking already exists in the product.
+  and the "Yeni poliçe ekle" form stores **Başlangıç / Bitiş** dates — the data for
+  renewal reminders already exists.
 - B2B drivers see "Bakım hakkınız: Tanımlı değil — Filo yöneticinizden talep edebilirsiniz":
   the fleet manager controls maintenance rights.
+- In the demo account the map shows **no Bakım or Lastik stations in Istanbul** (wash and
+  UTTS only). A reminder that leads to an empty list is worse than no reminder.
+- The AI assistant answers "when is my next service?" with invented urgency and sends the
+  user to the brand dealer; mileage told in chat is not saved (see `docs/first-fix.md`).
+  Users clearly ask this question — the product just has no reliable answer yet.
 
 ## 2. Goal
 
@@ -32,13 +38,29 @@ that solves it** — and turn reminders into bookings.
 
 ## 4. Reminder types and rules (v1)
 
-| Type | Trigger | Default rule (admin-configurable) | Lead times | Tap goes to |
-| --- | --- | --- | --- | --- |
-| Insurance renewal — Trafik / Kasko | Policy end date (from "Poliçe ekle") | Expiry date | 30, 7, 1 days before | Sigorta → Teklif al (quote) |
-| Inspection (muayene) | Next inspection date (user-entered) | Date | 30, 7 days before | Muayene info / nearest point; Ekspertiz/Bakım station list if no muayene booking yet |
-| Periodic maintenance | Last service date **and/or** km | Every 12 months **or** 15,000 km, whichever first | 14 days / 1,000 km before | Bakım → Periyodik bakım |
-| Oil & filter | Last oil change date and/or km | Every 12 months **or** 10,000 km | 14 days / 1,000 km before | Bakım → Yağ ve filtre |
-| Seasonal tire change | Calendar (no user data needed) | Winter: 15 Nov · Summer: 1 Apr (Istanbul time) | On the date | Lastik → nearest tire station |
+Priority order = build order. Insurance comes first because its data already exists and
+it is fulfilled online (no station needed).
+
+| # | Type | Trigger | Default rule (admin-configurable) | Lead times | Tap goes to |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Insurance renewal — Trafik / Kasko | Policy **Bitiş** date (existing "Poliçe ekle" form) | Expiry date | 30, 7, 1 days before | Sigorta → Teklif al (quote) |
+| 2 | Inspection (muayene) | Next inspection date (user-entered, or derived from first-registration date) | Private car: first at 3 years, then every 2 · Commercial (common for fleets): every year — by registration type | 30, 7 days before | Info card: "done only at TÜVTÜRK", late fee 5%/month, link to TÜVTÜRK booking (no in-app muayene service today) |
+| 3 | Periodic maintenance | Last service date **and/or** km | Every 12 months **or** 15,000 km, whichever first | 14 days / 1,000 km before | Bakım → Periyodik bakım (if a station is nearby) |
+| 4 | Oil & filter | Last oil change date and/or km | Every 12 months **or** 10,000 km *(to confirm with service partners)* | 14 days / 1,000 km before | Bakım → Yağ ve filtre (if a station is nearby) |
+| 5 | Seasonal tire change | Calendar (no user data needed) | Winter: 15 Nov · Summer: 1 Apr (Istanbul time) | On the date | Lastik → nearest tire station (if any) |
+
+**Supply rule (never send users to an empty list):** before showing a station CTA, the API
+checks for an active station offering that service within 25 km of the user's last known
+city. If none, the CTA becomes **"Yakınımda istasyon açılınca haber ver"** (notify me when
+one opens) and the request is stored as a **demand signal** (service × district) that the
+partnerships team sees in the admin panel. Reminders then double as data for where to sign
+new stations.
+
+**Intervals are owned by humans, never generated live by AI.** Defaults live in the API,
+are edited only by admins, and are audited. Wrong intervals cost customers money.
+
+**Mileage has one home:** the vehicle's odometer readings in the .NET API. The vehicle
+screen, reminders and (in v2) the assistant all read and write that one record.
 
 Rules:
 - **Date first, km second.** Km is optional; without km we remind by date only and show a
@@ -61,7 +83,9 @@ Rules:
    muayene date, current km. Insurance dates come from existing "Poliçe ekle".
 3. **Push (FCM)** → deep link (go_router) to the reminder detail → primary CTA to the
    related service screen with the vehicle pre-selected.
-4. **Bell (notifications) screen** lists reminders alongside other notifications.
+4. **Bell (Bildirimler) screen** — exists today, empty, promising "Randevu, hizmet ve
+   poliçe hareketleriniz burada görünecek" — lists reminders; per-type opt-out goes into
+   the existing **Bildirim ayarları**.
 5. **Mark as done** (optionally with new km/date) → next occurrence is scheduled.
 6. **Admin panel:** edit default intervals and lead times; see aggregate counts
    (sent, opened, converted). No per-user browsing beyond existing admin permissions.
@@ -73,7 +97,8 @@ Rules:
 | Fleet-manager dashboard and fleet-wide reminders | Needs fleet admin UX + permissions; v2 after driver flow proves value |
 | Automatic km from telematics/OBD/UTTS or fleet systems | Integration work; v1 learns from user-entered km |
 | Model-specific service schedules | Needs data source per make/model |
-| AI assistant answers ("bakımım ne zaman?") via OpenRouter | Easy follow-up once reminder data exists via the API |
+| **v2: AI assistant on reminder data** — "bakımım ne zaman?" answered from the API (not guessed), mileage told in chat saved to the vehicle record, every answer ends with the reminder's CTA | Needs the assistant grounding fix first (`docs/first-fix.md`); the reminder API built here is its data source |
+| Fleet mileage feed (B2B km-based reminders) | Depends on whether fleets can send km (asked) |
 | SMS / e-mail channels | Push + in-app first |
 | Station-side reminders / auto-booking | Needs booking-slot API |
 
@@ -90,6 +115,11 @@ API (.NET)
 - [ ] Push frequency cap (1/user/day), quiet hours and per-type opt-out are enforced in
       the API, with unit tests for each rule.
 - [ ] Policy expiry reminders use existing policy data; no duplicate policy storage.
+- [ ] Supply rule: a station CTA is returned only if an active station for that service
+      exists within 25 km; otherwise the CTA is "notify me" and a demand signal
+      (service × district, no personal data) is stored.
+- [ ] Muayene interval follows the vehicle's registration type (private 3 + every 2 years,
+      commercial yearly), with unit tests for both.
 
 Mobile (Flutter)
 - [ ] Vehicle screen shows the Reminders card with empty, upcoming and overdue states.
@@ -114,13 +144,16 @@ Cross-cutting
 | Push open rate (reminders) | ≥ 20% |
 | Vehicles with at least one reminder input added | ≥ 30% of active B2C vehicles |
 | Vehicles with km entered | ≥ 15% (tells us if km-based reminders are viable) |
+| Demand signals collected ("notify me when a station opens") | Reported weekly by district to partnerships — no target, it is a discovery metric |
 | Guardrail: reminder opt-out rate | ≤ 5% |
 | Guardrail: push permission revoked after a reminder | no increase vs baseline |
 
-## 9. Open questions (for the team)
+## 9. Open questions (asked by e-mail on 15 Dec; spec uses the safe default)
 
-1. Is there a muayene booking/partner flow in the app (the brief lists "araç muayenesi")?
-   If not, the muayene CTA goes to an info screen + station map.
-2. Do fleets already send mileage to OtoGPT (fleet integration)? If yes, B2B km-based
-   reminders can use it in v1.5.
-3. Are there existing notification preference settings to extend, or is this the first?
+| Question | Default until answered | If the answer differs |
+| --- | --- | --- |
+| Are Bakım / Lastik partner stations live, or is the empty map demo-only? | Not live → supply rule + "notify me" CTA; insurance first | Station CTAs for all types in v1 |
+| Can fleets send mileage to OtoGPT? | No → B2B reminders are date-based; km only from user input | B2B km-based reminders in v1.5 |
+
+Answered by exploring the app: no in-app muayene service (CTA = TÜVTÜRK info + link);
+notification settings already exist (extend them).

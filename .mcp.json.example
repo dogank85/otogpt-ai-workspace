@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/readonly",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_MCP_AUTH}"
+      }
+    },
+    "supabase": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp?project_ref=<REPLACE_WITH_DEV_PROJECT_REF>&read_only=true&features=database",
+      "headers": {
+        "Authorization": "Bearer ${SUPABASE_MCP_AUTH}"
+      }
+    },
+    "sentry": {
+      "type": "http",
+      "url": "https://mcp.sentry.dev/mcp/<REPLACE_WITH_SENTRY_ORG>/<REPLACE_WITH_SENTRY_DEV_PROJECT>"
+    }
+  }
+}

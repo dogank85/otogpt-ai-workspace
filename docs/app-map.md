@@ -32,8 +32,9 @@ The hero area changes colour and content per selected service:
 | **Sigorta** (insurance, purple) | "Poliçeleriniz: Kasko — Kayıtlı değil, Trafik — Kayıtlı değil", **Teklif al** | "Poliçelerim" empty state: "Kasko ve trafik poliçenizi ekleyin, bitişine kaç gün kaldığını burada görün." **+ Poliçe ekle** |
 | **UTTS** (orange) | "UTTS Montajı — Aracınızın UTTS montajını uzman noktalarımızda güvenle yaptırın." | "Yakındaki montaj noktaları" (Yakınlık / Puan), cards with "Montaj için arayın" |
 
-Services named in the brief but not visible in the switcher: asistans, ekspertiz, araç
-muayenesi, araç kiralama (may be behind scroll, profile, or B2C-only).
+Services named in the brief but **not present** for this account (the switcher has exactly
+these 5): asistans, ekspertiz, araç muayenesi, araç kiralama — possibly B2C-only or not
+launched yet.
 
 ## Araçlarım (My vehicles)
 
@@ -49,8 +50,36 @@ muayenesi, araç kiralama (may be behind scroll, profile, or B2C-only).
 - Search: "İl, ilçe veya istasyon adı yaz".
 - Filter chips: Tümü · Yıkama · Lastik · Bakım.
 - Google Maps, "my location" button.
-- Observed: banner **"Bu alanda istasyon yok — Uzaklaştır"** at the default zoom while
-  Home lists stations 3.2–3.5 km away.
+- Shows a count banner ("Bu alanda 11 istasyon"); when the visible area has none it shows
+  "Bu alanda istasyon yok — Uzaklaştır" with a one-tap zoom-out. Station and UTTS pins.
+
+Filter results in the demo account (Istanbul, fully zoomed out): **Yıkama** and UTTS
+pins shown; **Lastik: no stations; Bakım: no stations.**
+
+## Sigorta → "Yeni poliçe ekle" (bottom sheet)
+
+- Toggle **Kasko / Trafik**.
+- Locked "Araç bilgileri": Plaka, Araç, Şasi No — "Bu bilgiler filonuzdan gelir, buradan
+  değiştirilemez."
+- Fields: Sigorta Şirketi, Poliçe No, **Başlangıç**, **Bitiş** (GG.AA.YYYY), Prim tutarı
+  (optional) → **Kaydet**.
+
+## Bildirimler (bell)
+
+- Empty state: "Henüz bildiriminiz yok — Randevu, hizmet ve poliçe hareketleriniz burada
+  görünecek."
+- "Mark all read" (double check) and **settings gear / "Bildirim ayarları"**.
+
+## OtoGPT Asistan (robot button)
+
+- Full-screen chat: "Aracınızın teknik uzmanı yanınızda." Greets with the vehicle
+  ("TIGGO'nuz için buradayım"), shows a vehicle chip `CHERY TIGGO · 34 TST 127`.
+- Suggested questions: periyodik bakım aralıkları · bu modelde sık sorunlar · lastik basıncı ·
+  yakıt tüketimi. Free text input. Disclaimer: answers are AI-generated and may be wrong.
+- Observed behaviour (tested 15 Dec): reads vehicle data (knows km is missing); gives
+  generic intervals; recommends the brand dealer, including for the legal muayene
+  (wrong — TÜVTÜRK only); no in-app CTAs; mileage told in chat is not saved; chat history
+  is empty when reopened. See `docs/first-fix.md`.
 
 ## Main user flows
 
@@ -62,13 +91,16 @@ muayenesi, araç kiralama (may be behind scroll, profile, or B2C-only).
    existing policy to track days to expiry).
 4. **UTTS install:** Home → UTTS → nearby install point → call to book.
 5. **Find a station:** Harita → filter by service → station.
-6. **Ask the AI assistant:** robot button in header *(not captured)*.
+6. **Ask the AI assistant:** robot button in header → suggested or free-text question →
+   text answer (no in-app action).
+7. **Track a policy:** Sigorta → Poliçe ekle → dates saved → "days left" shown.
 
 ## Hooks for maintenance reminders
 
 | Existing element | Reminder use |
 | --- | --- |
-| Bell icon | Reminders appear in the notifications list |
+| Bell icon + Bildirim ayarları | Reminders appear in the notifications list; per-type opt-out in existing settings |
+| OtoGPT Asistan | v2: answers "when is my next service?" from reminder data |
 | Araçlarım vehicle screen | New "Hatırlatmalar" card; km entry lives here |
 | Sigorta "Poliçe ekle" (expiry date) | Insurance renewal reminders need no new input |
 | Bakım service tiles | CTA targets for periodic service / oil & filter |

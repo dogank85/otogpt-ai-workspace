@@ -102,6 +102,7 @@ If the real repo differs, **follow the real repo** and note the difference in yo
 | Feature | Spec | Tasks | Status |
 | --- | --- | --- | --- |
 | Maintenance reminders (Bakım hatırlatmaları) | `docs/features/maintenance-reminders/spec.md` | `docs/features/maintenance-reminders/tasks.md` | Ready to build — spec and task plan approved by PO (15 Dec 2026) |
+| Grounded OtoGPT Asistan (proposed) | `docs/features/grounded-assistant/spec.md` | — | Proposed — not in the brief |
 
 ## 6. Map of this repo
 

@@ -86,4 +86,4 @@ Built in the 2-hour window; the commit history shows each step.
 - `docs/architecture.md` describes an **assumed** product-repo layout (no source access);
   real repos win where they differ.
 - MCP configs are examples; not tested against live OtoGPT accounts.
-- Optional extras (own feature spec, screen recording, automation idea) not done.
+- Extras: own feature spec → `docs/features/grounded-assistant/spec.md`; automation idea → `docs/automation-idea.md`; screen recording → link below if added.

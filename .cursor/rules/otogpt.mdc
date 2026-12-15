@@ -1,0 +1,5 @@
+---
+description: OtoGPT project rules
+alwaysApply: true
+---
+Read and follow AGENTS.md at the repo root before any change. It is the single source of truth (product, architecture, rules, glossary). Also follow docs/guardrails.md.

@@ -101,6 +101,7 @@ pins shown; **Lastik: no stations; Bakım: no stations.**
 | --- | --- |
 | Bell icon + Bildirim ayarları | Reminders appear in the notifications list; per-type opt-out in existing settings |
 | OtoGPT Asistan | v2: answers "when is my next service?" from reminder data |
+| Bakım / Lastik tabs and map filters (no stations during soft launch) | Honest "çok yakında" empty state + [Haber ver], same supply check and demand signal as reminder CTAs |
 | Araçlarım vehicle screen | New "Hatırlatmalar" card; km entry lives here |
 | Sigorta "Poliçe ekle" (expiry date) | Insurance renewal reminders need no new input |
 | Bakım service tiles | CTA targets for periodic service / oil & filter |

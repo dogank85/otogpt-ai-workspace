@@ -61,6 +61,12 @@ one opens) and the request is stored as a **demand signal** (service × district
 partnerships team sees in the admin panel. Reminders then double as data for where to sign
 new stations.
 
+**Same rule outside reminders (quick win for the soft launch):** when the Bakım or Lastik
+tab, or a map filter, has no active station near the user, show an honest empty state
+instead of an empty map — **"Bakım hizmeti bölgenizde çok yakında. İstasyonlar açıldığında
+size haber verelim." [Haber ver]** — using the same supply check and demand signal. One
+rule across the app: never show an empty list; say "coming soon" and collect demand.
+
 **Intervals are owned by humans, never generated live by AI.** Defaults live in the API,
 are edited only by admins, and are audited. Wrong intervals cost customers money.
 

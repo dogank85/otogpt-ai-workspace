@@ -18,7 +18,12 @@ What the demo app shows today (see `docs/app-map.md`):
 - B2B drivers see "Bakım hakkınız: Tanımlı değil — Filo yöneticinizden talep edebilirsiniz":
   the fleet manager controls maintenance rights.
 - In the demo account the map shows **no Bakım or Lastik stations in Istanbul** (wash and
-  UTTS only). A reminder that leads to an empty list is worse than no reminder.
+  UTTS only). The team confirmed Bakım/Lastik are moving to a new system in a **soft
+  launch**, so supply will appear area by area. A reminder that leads to an empty list is
+  worse than no reminder.
+- Fleet mileage is not collected today; one fleet customer has asked for it, and the team
+  said fleets will ask drivers to enter it **if it unlocks a useful feature**. Reminders
+  are that feature.
 - The AI assistant answers "when is my next service?" with invented urgency and sends the
   user to the brand dealer; mileage told in chat is not saved (see `docs/first-fix.md`).
   Users clearly ask this question — the product just has no reliable answer yet.
@@ -80,6 +85,12 @@ Rules:
 - **Location for the supply rule:** the user's district from their last station search /
   map position; if unknown, the CTA defaults to "notify me". Radius 25 km.
 
+**Fleet mileage collection (v1, per fleet):** admins set each fleet's mode —
+`Off` (default) · `Optional` (drivers may add km) · `MonthlyRequest` (drivers get one push
+a month: "Güncel kilometrenizi girin", counted in the daily push cap). For fleets with
+`Optional` or `MonthlyRequest`, km-based reminders work for their drivers the same as for
+B2C. Pilot with the fleet that asked for mileage tracking.
+
 **Who can edit what (v1):**
 
 | Input | B2C owner | B2B fleet driver |
@@ -114,7 +125,7 @@ Rules:
 | Automatic km from telematics/OBD/UTTS or fleet systems | Integration work; v1 learns from user-entered km |
 | Model-specific service schedules | Needs data source per make/model |
 | **v2: AI assistant on reminder data** — "bakımım ne zaman?" answered from the API (not guessed), mileage told in chat saved to the vehicle record, every answer ends with the reminder's CTA | Needs the assistant grounding fix first (`docs/first-fix.md`); the reminder API built here is its data source |
-| Fleet mileage feed (B2B km-based reminders) | Depends on whether fleets can send km (asked) |
+| Automatic fleet mileage feed (integration with fleet systems) | v1 collects km from drivers when the fleet turns it on (see §4 "Fleet mileage collection") |
 | SMS / e-mail channels | Push + in-app first |
 | Station-side reminders / auto-booking | Needs booking-slot API |
 
@@ -135,6 +146,9 @@ API (.NET)
 - [ ] Supply rule: a station CTA is returned only if an active station for that service
       exists within 25 km; otherwise the CTA is "notify me" and a demand signal
       (service × district, no personal data) is stored.
+- [ ] Fleet mileage collection mode (`Off` / `Optional` / `MonthlyRequest`) is stored per
+      fleet, editable by admins; `MonthlyRequest` sends at most one km-request push per
+      driver per month (within the daily cap); `Off` hides km input for that fleet's drivers.
 - [ ] Muayene interval follows the vehicle's registration type (private 3 + every 2 years,
       commercial yearly), with unit tests for both.
 
@@ -174,12 +188,12 @@ Cross-cutting
 | Guardrail: reminder opt-out rate | ≤ 5% |
 | Guardrail: push opt-out in app settings after a reminder | no increase vs baseline |
 
-## 9. Open questions (asked by e-mail on 15 Dec; spec uses the safe default)
+## 9. Questions asked (e-mail, 15 Dec) — answered
 
-| Question | Default until answered | If the answer differs |
+| Question | Team's answer | Effect on this spec |
 | --- | --- | --- |
-| Are Bakım / Lastik partner stations live, or is the empty map demo-only? | Not live → supply rule + "notify me" CTA; insurance first | Station CTAs for all types in v1 |
-| Can fleets send mileage to OtoGPT? | No → B2B reminders are date-based; km only from user input | B2B km-based reminders in v1.5 |
+| Are Bakım / Lastik partner stations live, or is the empty map demo-only? | Moving to a new system; **soft launch**, so not visible in demo accounts | Supply rule stays (rollout is area by area); "notify me" demand data now shows where to roll out next. Insurance still ships first |
+| Can fleets send mileage to OtoGPT? | Not required today; **one fleet asked for it**; collection differs per company; fleets will ask drivers to enter it if it unlocks a useful feature | Per-fleet mileage collection setting in v1 (§4); that fleet is the natural **pilot customer** |
 
 Answered by exploring the app: no in-app muayene service (CTA = TÜVTÜRK info + link);
 notification settings already exist (extend them).

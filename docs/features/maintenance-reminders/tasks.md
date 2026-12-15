@@ -94,6 +94,9 @@ default rules from spec §4.
   private: 36), `IntervalKm?`, `LeadDays[]`, `LeadKm?`, `SeasonalDates` (TireSeasonal only),
   `UpdatedAt`, `UpdatedBy`. Seed rows with the values from spec §4 (Inspection: private 36
   then 24 months, commercial 12 months; lead 30/7 days).
+- `FleetMileageSetting` (spec §4 "Fleet mileage collection"): `FleetId`, `Mode`
+  (`Off` default | `Optional` | `MonthlyRequest`), `UpdatedAt`, `UpdatedBy`. No row = `Off`.
+  `ReminderDispatch.LeadTime` also allows `KMREQ` (monthly km request).
 - `DemandSignal` (supply rule, spec §4): `ServiceCategory`, `District`, `Week` (or date),
   `Count`. **No user, vehicle or device column** — aggregate only. Unique on
   `(ServiceCategory, District, Week)` so writes are upserts.
@@ -129,6 +132,7 @@ Endpoints, the reminder calculation, the job, any change to the Policy schema.
   Rolling it back (`Down`) works.
 - Seeded `ReminderDefault` values match spec §4 exactly, including both Inspection rows.
 - `DemandSignal` has no column that identifies a user, vehicle or device.
+- A fleet with no `FleetMileageSetting` row resolves to `Off`.
 - RLS is enabled on every new reminder table and denies `anon` and `authenticated` (no
   client Supabase access, X-1). The migration includes the policies; an integration test
   queries as `authenticated` and gets no rows/permission denied.
@@ -230,6 +234,9 @@ Calculate each vehicle's reminders and implement the two `GET` endpoints.
   `dueDate`, `dueKm?`, `status` and the active lead time.
   - Periodic maintenance and oil change: due at whichever comes first, date or km.
   - Without km, the reminder is by date only and `missingInputs` includes `Km`.
+  - B2B: km-based rules apply only if the driver's fleet mode is `Optional` or
+    `MonthlyRequest` (then same as B2C); with `Off`, date-only and `Km` is **not** listed
+    in `missingInputs`.
   - Projected km: the average daily km across the last readings. Needs at least 2 readings
     **at least 14 days apart**, otherwise the reminder is date-only (no km projection).
   - Insurance comes from existing Policy rows, one reminder per active policy.
@@ -318,6 +325,8 @@ per-type push opt-out.
     fleet does not provide it** (else read-only); per-vehicle intervals read-only; opt-out
     per type; mark reminders done.
   - Policy dates: only through the existing Poliçe ekle flow (not these endpoints).
+  - Fleet mileage mode: a B2B driver may add odometer readings only if their fleet's
+    `FleetMileageSetting.Mode` is `Optional` or `MonthlyRequest`; with `Off` → `403`.
 - Mark-as-done writes a `ReminderCompletion`. If a km value is given, it also adds an
   `OdometerReading`. For service and oil reminders it updates the matching "last" date/km
   so the next cycle is calculated (spec §5.5).
@@ -339,6 +348,8 @@ Mobile UI, admin defaults, metrics events (MR-12 adds them in the same handlers)
 - API-1: an authorized B2C user can create and update every input. Another user's vehicle
   is rejected. A B2B driver can add odometer readings, and an attempt to change a
   fleet-owned field or an interval override returns `403`.
+- A B2B driver whose fleet mode is `Off` gets `403` on `POST odometer-readings`; with
+  `Optional`/`MonthlyRequest` it succeeds.
 - Every cell of the spec §4 "Who can edit what" matrix is enforced, including B2B muayene
   date read-only when fleet-provided (`403`) and editable when not.
 - After `complete`, `GET /reminders` shows the next occurrence (backend side of MOB-4).
@@ -375,6 +386,8 @@ and write `Pending` rows to `ReminderDispatch`. The job must be idempotent.
   `ScheduledFor = today 09:00 Istanbul`, the end of quiet hours.
 - Idempotency through the unique index, using `ON CONFLICT DO NOTHING` or an equivalent.
   A single-instance lock (Postgres advisory lock or the scheduler's own lock).
+- For drivers of `MonthlyRequest` fleets, also insert one `KMREQ` outbox row per driver per
+  month (idempotent through the same unique index); MR-06 sends it under the daily cap.
 - A manual trigger for staging only (admin-authorized endpoint or CLI), used by MR-13.
 
 **Out of scope**
@@ -451,6 +464,10 @@ New UI, Sentry wiring and metrics (MR-12), SMS or e-mail.
   key per user per Istanbul day, so two runs cannot both send that user's push.
 - Each push carries an idempotency key (the dispatch ID); a crash after FCM accepted the
   message but before the status update does not resend it on the next run.
+- Monthly km request (fleet mode `MonthlyRequest`): at most **one** "Güncel kilometrenizi
+  girin" push per driver per calendar month (unique outbox key `KMREQ` + month), and it
+  **counts toward the 1-push-per-day cap** like any reminder. Queued by the MR-05 job only
+  for drivers of `MonthlyRequest` fleets; deep link opens the km entry sheet.
 - Eligibility is re-checked at send time: vehicle still assigned to the driver / owned by
   the user, and type not opted out — otherwise `Suppressed` with a reason.
 
@@ -458,6 +475,8 @@ New UI, Sentry wiring and metrics (MR-12), SMS or e-mail.
 - Policy unit tests, table-driven.
 - Concurrency test: two dispatchers, one user with 2 due rows → exactly 1 push.
 - Crash test: fake sender accepts, process "crashes" before commit → next run sends 0.
+- Km-request tests: one per driver per month (second is not queued), it uses the daily
+  cap (km request + reminder same day → 1 push), none for `Off`/`Optional` fleets.
 - Eligibility tests: vehicle unassigned after queueing, opt-out after queueing → suppressed.
 - Dispatcher tests with a fake `INotificationSender`: status changes, retries, invalid
   tokens.
@@ -491,6 +510,9 @@ that takes under 30 seconds.
 - The soft km prompt "Kilometrenizi ekleyin, daha doğru hatırlatalım" for B2C when
   `missingInputs` contains `Km`. It never blocks.
 - The card is hidden when the flag is off.
+- B2B drivers whose fleet mileage mode is `Off` see **no km input** (setup sheet and soft
+  prompt hidden); the mode comes from the API (e.g. a `kmInputAllowed` field), never decided
+  on the client.
 
 **Out of scope**
 Deep links, the detail screen and CTA navigation (MR-08). Mark-as-done (MR-09).
@@ -506,6 +528,7 @@ Deep links, the detail screen and CTA navigation (MR-08). Mark-as-done (MR-09).
 - Setup saves through `PUT reminder-inputs` / `POST odometer-readings`, and the card
   refreshes without a restart.
 - With the flag off, there is no card and no reminder API calls.
+- B2B with fleet mode `Off`: no km field or km prompt; `Optional`/`MonthlyRequest`: shown.
 
 **Tests to write**
 - Widget tests for the 3 states plus flag off.
@@ -633,6 +656,8 @@ read aggregate counts (sent, opened, converted).
 - `GET /admin/reminder-stats?from&to`: counts per type of sent, bundled, suppressed,
   opened, CTA tapped and converted. **Aggregate only**: no user or vehicle rows are
   returned.
+- `GET` and `PUT /admin/fleets/{fleetId}/mileage-setting` (`Off|Optional|MonthlyRequest`),
+  audited like defaults.
 - `GET /admin/demand-signals?from&to`: `DemandSignal` counts by service × district, for the
   partnerships team (spec §4, §8).
 
@@ -677,6 +702,8 @@ A React admin page to view and edit reminder defaults and to see the aggregate s
   confirm dialog, a stats panel with a date range, and a demand-signals table (service ×
   district, sortable by count).
 - Show the last-changed-by and last-changed-at values from the API.
+- A per-fleet "Kilometre toplama" setting (Off / Optional / MonthlyRequest, default Off)
+  with a confirm dialog — used to start the pilot fleet.
 
 **Out of scope**
 Per-user views, fleet-manager features, editing anything other than defaults.
@@ -887,5 +914,9 @@ enable is handed to a human.
     search / map position (spec §4); unknown → "notify me". "Notify me when one opens" stores only an
     aggregate demand signal in v1; actually notifying that user later needs a personal
     subscription and is a PO decision (not in v1).
-12. **Out of v1 (no tasks):** AI assistant on reminder data (v2), fleet-manager dashboard,
+12. **Fleet km (answered).** Fleets choose `Off` (default) / `Optional` / `MonthlyRequest`
+    per fleet; km is collected from drivers, not from a fleet-system feed (that is v2).
+    Pilot = the fleet that asked. Bakım/Lastik stations are in soft launch, so the supply
+    rule stays.
+13. **Out of v1 (no tasks):** AI assistant on reminder data (v2), fleet-manager dashboard,
     telematics km, model-specific schedules, SMS/e-mail — see spec §6.

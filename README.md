@@ -67,8 +67,8 @@ TÜVTÜRK inspection rules against tuvturk.com.tr.
 
 ## Not finished / next
 
-- Open questions e-mailed to the team (station supply for Bakım/Lastik; fleet mileage
-  feed) — the spec uses safe defaults until answered.
+- Two questions were e-mailed to the team and **answered during the challenge**
+  (Bakım/Lastik soft launch; fleet mileage is per-company) — folded into the spec (§9).
 - `docs/architecture.md` describes an **assumed** product-repo layout (no source access);
   real repos win where they differ.
 - MCP configs are examples; not tested against live OtoGPT accounts.

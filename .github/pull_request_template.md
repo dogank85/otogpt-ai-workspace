@@ -10,6 +10,18 @@
 
 <!-- List each command and its result. Include CI and manual checks if relevant. -->
 
+## Human approval gates triggered
+
+<!-- Gates from docs/orchestration.md §3. Tick each one this PR triggers; a human must approve it before merge. -->
+
+- [ ] `DB_MIGRATION` — EF Core migration or schema/index change
+- [ ] `AUTH` — authentication, authorization or permission logic
+- [ ] `PII` — personal or vehicle data handling
+- [ ] `PUSH` — queues or sends push notifications
+- [ ] None (merge to `main` approval only)
+
+Approved by: <!-- name + date for each ticked gate -->
+
 ## Guardrails checklist
 
 - [ ] No secrets in the change, prompts, or logs.

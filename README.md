@@ -22,11 +22,13 @@ these files, then works in the product repo.
    | Claude Code | `CLAUDE.md` → imports `AGENTS.md`; subagents in `.claude/agents/`, skill `start-task` |
    | Cursor | `.cursor/rules/otogpt.mdc` → `AGENTS.md` |
    | GitHub Copilot | `.github/copilot-instructions.md` → `AGENTS.md` |
-3. **Connect tools (optional):** `cp .env.example .env`, `cp .mcp.json.example .mcp.json`,
-   fill in **dev** credentials only. See `docs/tools.md`.
+3. **Connect tools (optional):** `cp .mcp.json.example .mcp.json` (Cursor:
+   `.cursor/mcp.json`; both gitignored). Credentials are **never** written to files: export
+   the variable names listed in `.env.example` from your secret manager into the shell that
+   starts the AI tool, **dev** project only. See `docs/tools.md`.
 4. **Install the secret scanner:** `brew install pre-commit` (or `pipx install pre-commit`),
    then `pre-commit install` (runs gitleaks on every commit).
-5. **Start the first task:**
+5. **Start the first task** (the task plan is approved; tasks start in dependency order):
    - Claude Code: `/start-task MR-01`
    - Any other tool: paste `prompts/build-task.md` with `{TASK_ID}` = `MR-01`.
 
@@ -60,10 +62,22 @@ these files, then works in the product repo.
 
 ## How this was built
 
-Planned and written in the 2-hour window with Claude Code as lead, Codex (guardrails,
-tools), Antigravity/Gemini (orchestration) and Claude workers (tasks, review). Findings
-were verified on the live demo app (screens, map filters, assistant answers) and the
-TÜVTÜRK inspection rules against tuvturk.com.tr.
+Built in the 2-hour window; the commit history shows each step.
+
+1. **Explored the live demo app** (B2B fleet account) and captured screens → `docs/app-map.md`.
+2. **Tested hypotheses on the app, not in the doc:** map filters (Bakım/Lastik empty),
+   policy form (end date exists), and the AI assistant with 4 real questions — it gave wrong
+   legal advice on muayene, invented urgency, and did not save the mileage → `docs/first-fix.md`.
+   TÜVTÜRK rules were checked against tuvturk.com.tr.
+3. **Asked the team two questions by e-mail**; both answers changed the spec (soft launch →
+   supply rule stays; fleet mileage is per company → per-fleet setting, pilot fleet).
+4. **Split the writing across AI agents** with one shared core (`AGENTS.md`, glossary) so
+   they stayed consistent: Claude Code as lead (spec, decisions), Codex (guardrails, tools),
+   Antigravity/Gemini (orchestration), Claude workers (task breakdown, building, review).
+5. **Reviewed five times and fixed after each:** Claude reviewer, a "fresh developer"
+   cold-clone test, Codex (technical) and Antigravity (product) reviews, then independent
+   Codex 6.3 Astra + Gemini Neon-high scoring.
+6. **A human approved every commit and push**; agents never committed on their own.
 
 ## Not finished / next
 

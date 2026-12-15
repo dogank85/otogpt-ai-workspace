@@ -7,7 +7,7 @@ Status: **Ready to build (v1)** · Owner: AI Product Owner · Tasks: [`tasks.md`
 Drivers forget time- and mileage-based car duties: periodic service, oil change, seasonal
 tire swap, the legal inspection (muayene) and insurance renewal. Missing them costs money
 (fines for late muayene or lapsed traffic insurance, engine wear) and, for fleets,
-downtime. OtoGPT already sells every one of these services, but today the app is
+downtime. OtoGPT already offers each of these through its partner network, but today the app is
 **passive**: the user must remember and come to us.
 
 What the demo app shows today (see `docs/app-map.md`):
@@ -55,8 +55,8 @@ it is fulfilled online (no station needed).
 | 5 | Seasonal tire change | Calendar (no user data needed) | Winter: 15 Nov · Summer: 1 Apr (Istanbul time) | On the date | Lastik → nearest tire station (if any) |
 
 **Supply rule (never send users to an empty list):** before showing a station CTA, the API
-checks for an active station offering that service within 25 km of the user's last known
-city. If none, the CTA becomes **"Yakınımda istasyon açılınca haber ver"** (notify me when
+checks for an active station offering that service within 25 km of the user's district (see §4 "Location for
+the supply rule"). If none, the CTA becomes **"Yakınımda istasyon açılınca haber ver"** (notify me when
 one opens) and the request is stored as a **demand signal** (service × district) that the
 partnerships team sees in the admin panel. Reminders then double as data for where to sign
 new stations.
@@ -95,7 +95,7 @@ B2C. Pilot with the fleet that asked for mileage tracking.
 
 | Input | B2C owner | B2B fleet driver |
 | --- | --- | --- |
-| Odometer reading (km) | add | add (stored as a reading; fleet vehicle fields stay read-only) |
+| Odometer reading (km) | add | add **only when the fleet's mileage mode is not `Off`** (stored as a reading; fleet vehicle fields stay read-only) |
 | Last service / last oil change date | edit | edit (own reminder inputs only) |
 | Muayene date | edit | read-only if the fleet provides it, else edit |
 | Policy dates | via existing Poliçe ekle | via existing Poliçe ekle |
@@ -138,8 +138,7 @@ API (.NET)
 - [ ] `GET /vehicles/{id}/reminders` returns upcoming reminders with type, due date,
       due km (nullable), status and `deepLink`.
 - [ ] A scheduled job (daily, 08:00 Europe/Istanbul) computes due reminders and queues
-      pushes for release at 09:00 (end of quiet hours); it
-      pushes; it is **idempotent** (re-running the same day sends nothing twice).
+      pushes for release at 09:00 (end of quiet hours); it is **idempotent** (re-running the same day sends nothing twice).
 - [ ] Push frequency cap (1/user/day), quiet hours and per-type opt-out are enforced in
       the API, with unit tests for each rule.
 - [ ] Policy expiry reminders use existing policy data; no duplicate policy storage.
@@ -160,7 +159,10 @@ Mobile (Flutter)
 - [ ] "Mark as done" updates the list without restart.
 
 Admin (React)
-- [ ] Admin can view/edit default intervals and lead times; changes are audited.
+- [ ] Admin can view/edit default intervals and lead times and each fleet's mileage
+      collection mode; changes are audited.
+- [ ] Admin shows the reminder funnel (sent → opened → CTA tapped) and the demand-signal
+      table (service × district, aggregate only).
 
 Cross-cutting
 - [ ] No client calls Supabase for reminder data (verified in review).

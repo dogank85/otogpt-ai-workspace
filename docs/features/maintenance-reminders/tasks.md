@@ -1,12 +1,22 @@
 # Tasks — Maintenance Reminders (Bakım hatırlatmaları)
 
-Status: **Plan ready — awaiting PO sign-off** (see [`docs/orchestration.md`](../../orchestration.md))
+Status: **Approved by PO (15 Dec 2026)** — MR-01 can start.
+
+**Execution waves** (start a wave when every dependency of its task is merged):
+1. Wave 1 — MR-01 (api, DB migration gate)
+2. Wave 2 — MR-02 (api, freezes the OpenAPI contract)
+3. Wave 3, parallel — api: MR-03, MR-06, MR-10 · mobile: MR-07 · admin: MR-11
+4. Wave 4, parallel — api: MR-04, MR-05 · mobile: MR-08
+5. Wave 5, parallel — api: MR-12 · mobile: MR-09
+6. Final — MR-13 (staging QA) → MR-14 (rollout prep; production enable is human-only)
 
 Spec: [`spec.md`](spec.md) · Rules: [`/AGENTS.md`](../../../AGENTS.md) · Terms: [`glossary.md`](../../glossary.md)
 
 The v1 spec split into 14 tasks. Each task is **one branch and one PR in one product repo**
 (`api/`, `mobile/`, `admin/`), sized at about 1–4 hours of agent work. Do not start a task
-until everything it depends on is merged. MR-02 freezes the API contract (OpenAPI), so
+until everything it depends on is merged — check each dependency's PR in that dependency's
+own product repo (e.g. `gh pr list -R <org>/api --state merged --search MR-02`), not in this
+workspace. MR-02 freezes the API contract (OpenAPI), so
 mobile and admin work can run in parallel with the API work after that.
 **Turning the feature on in production is a human-only step** (see MR-14).
 
@@ -19,16 +29,24 @@ before the other types; MR-14 can roll out insurance-only first if the others sl
 LLM/OpenRouter; mileage has one home (odometer readings in the API); the AI assistant
 integration is **v2 and has no task here**.
 
-Acceptance criteria tags refer to spec §7, numbered from the top of each group:
-`API-1…7` (API-6 = supply rule, API-7 = muayene by registration type), `MOB-1…4`, `ADM-1`,
-`X-1…3` (cross-cutting).
+Acceptance criteria tags refer to spec §7 bullets, numbered in order within each group:
+- `API-1` inputs + authorization · `API-2` GET reminders shape · `API-3` daily job,
+  idempotent · `API-4` cap / quiet hours / opt-out · `API-5` no duplicate policy storage ·
+  `API-6` supply rule + demand signal · `API-7` fleet mileage mode · `API-8` muayene by
+  registration type
+- `MOB-1` Reminders card states · `MOB-2` push deep link cold/warm · `MOB-3` CTA routing +
+  B2B · `MOB-4` mark as done
+- `ADM-1` defaults view/edit, audited
+- `X-1` no client Supabase calls · `X-2` Sentry + no PII in logs · `X-3` delivery safety
+  (atomic cap, idempotency key, send-time eligibility) · `X-4` RLS denies client roles ·
+  `X-5` API analytics events + admin funnel/demand table · `X-6` tests, CI, SonarQube
 
 ## Dependency graph
 
 ```mermaid
 flowchart LR
   MR01[MR-01 Domain + migration] --> MR02[MR-02 API contract + flag]
-  MR01 --> MR06[MR-06 Rules + FCM dispatcher]
+  MR02 --> MR06[MR-06 Rules + FCM dispatcher]
   MR02 --> MR03[MR-03 Engine + read endpoints]
   MR03 --> MR04[MR-04 Inputs / mark-done / prefs commands]
   MR03 --> MR05[MR-05 Daily scheduler job]
@@ -37,8 +55,11 @@ flowchart LR
   MR08 --> MR09[MR-09 Mobile mark-done + opt-out]
   MR02 --> MR10[MR-10 Admin defaults + stats + demand API]
   MR02 --> MR11[MR-11 Admin defaults + demand page]
-  MR05 --> MR12[MR-12 Observability + metrics]
+  MR03 --> MR12[MR-12 Observability + metrics]
+  MR04 --> MR12
+  MR05 --> MR12
   MR06 --> MR12
+  MR10 --> MR12
   MR04 --> MR13[MR-13 Staging E2E QA]
   MR09 --> MR13
   MR10 --> MR13
@@ -52,17 +73,17 @@ flowchart LR
 | ID | Title | Layer | Depends on | Can run in parallel with | Human approval needed? |
 | --- | --- | --- | --- | --- | --- |
 | MR-01 | Domain model + EF Core migration | api | — | — | **yes** (DB migration) |
-| MR-02 | OpenAPI contract + `maintenance_reminders_enabled` flag + endpoint shells | api | MR-01 | MR-06 | no |
+| MR-02 | OpenAPI contract + `maintenance_reminders_enabled` flag + endpoint shells | api | MR-01 | — | no |
 | MR-03 | Reminder engine + read endpoints | api | MR-02 | MR-06, MR-07, MR-10, MR-11 | **yes** (vehicle authorization) |
 | MR-04 | Commands: reminder inputs, odometer, mark-as-done, preferences | api | MR-03 | MR-05, MR-06, MR-07–MR-11 | **yes** (auth/permission logic) |
 | MR-05 | Daily scheduler job → reminder outbox (idempotent) | api | MR-03 | MR-04, MR-06, MR-07–MR-11 | **yes** (queues pushes) |
-| MR-06 | Notification rules (cap, quiet hours, opt-out) + FCM dispatcher | api | MR-01 | MR-02–MR-05, MR-07–MR-11 | **yes** (push sends) |
-| MR-07 | Flutter Reminders card + quick setup | mobile | MR-02 | MR-03–MR-06, MR-10, MR-11 | no |
+| MR-06 | Notification rules (cap, quiet hours, opt-out) + FCM dispatcher | api | MR-02 | MR-03–MR-05, MR-07–MR-11 | **yes** (push sends) |
+| MR-07 | Flutter Reminders card + quick setup | mobile | MR-02 | MR-03–MR-06, MR-10–MR-12 | no |
 | MR-08 | Push deep links, reminder detail, CTA routing, bell list | mobile | MR-07 | MR-03–MR-06, MR-10–MR-12 | no |
-| MR-09 | Mobile mark-as-done + per-type opt-out toggles | mobile | MR-08 | MR-04–MR-06, MR-10–MR-12 | no |
+| MR-09 | Mobile mark-as-done + per-type opt-out toggles | mobile | MR-08 | MR-03–MR-06, MR-10–MR-12 | no |
 | MR-10 | Admin API: default intervals (audited) + aggregate stats + demand signals | api | MR-02 | MR-03–MR-09, MR-11 | **yes** (admin permissions) |
 | MR-11 | Admin defaults + demand-signal page | admin | MR-02 | MR-03–MR-10, MR-12 | no |
-| MR-12 | Observability: Sentry + §8 metrics events | api | MR-05, MR-06 | MR-04, MR-07–MR-11 | no |
+| MR-12 | Observability: Sentry + §8 metrics events | api | MR-03, MR-04, MR-05, MR-06, MR-10 | MR-07–MR-09, MR-11 | no |
 | MR-13 | End-to-end QA on staging with synthetic data | qa | MR-04, MR-09, MR-10, MR-11, MR-12 | — | **yes** (staging pushes go to test devices only) |
 | MR-14 | Feature flag rollout (`maintenance_reminders_enabled`) | infra | MR-13 | — | **yes** (production enable is human-only) |
 
@@ -134,7 +155,7 @@ Endpoints, the reminder calculation, the job, any change to the Policy schema.
 - `DemandSignal` has no column that identifies a user, vehicle or device.
 - A fleet with no `FleetMileageSetting` row resolves to `Off`.
 - RLS is enabled on every new reminder table and denies `anon` and `authenticated` (no
-  client Supabase access, X-1). The migration includes the policies; an integration test
+  client Supabase access, X-1, X-4). The migration includes the policies; an integration test
   queries as `authenticated` and gets no rows/permission denied.
 - Inserting a second `ReminderDispatch` with the same unique key fails. This is the basis
   for API-3 idempotency.
@@ -181,9 +202,16 @@ build against it now. Register the `maintenance_reminders_enabled` flag.
     the server derives service and district — the client sends nothing else)
   - `GET` and `PUT /admin/reminder-defaults`, `GET /admin/reminder-stats?from&to`,
     `GET /admin/demand-signals?from&to` (service × district counts)
+  - `GET` and `PUT /admin/fleets/{fleetId}/mileage-setting` with
+    `{ mode: Off|Optional|MonthlyRequest }` (MR-10, MR-11)
   - Flag exposure for clients (the existing features endpoint, or `GET /me/features`)
-- The FCM data payload schema: `{ type: "reminder", deepLink, dispatchId }`.
-- Deep link format: `otogpt://vehicles/{vehicleId}/reminders/{reminderKey}?dispatchId=…`.
+- `kmInputAllowed: boolean` on the `GET /vehicles/{vehicleId}/reminders` response (false for
+  B2B drivers whose fleet mode is `Off`; MR-07 hides km input on it).
+- `409 Conflict` on `POST …/complete` for insurance reminders (MR-04, MR-09).
+- The FCM data payload schema: `{ type: "reminder" | "km_request", deepLink, dispatchId }`.
+- Deep link formats: reminder `otogpt://vehicles/{vehicleId}/reminders/{reminderKey}?dispatchId=…`;
+  monthly km request (`KMREQ`) `otogpt://vehicles/{vehicleId}/odometer?dispatchId=…` (opens
+  the km entry sheet).
 - Endpoint shells that return `501` with the existing auth policy applied. While the flag
   is off, every reminder endpoint returns `404`.
 - Flag `maintenance_reminders_enabled`, **default off in every environment**.
@@ -284,7 +312,7 @@ Writes, pushes, metrics recording (MR-12 fills in the `dispatchId` handling).
   (API-5).
 - API-6: with no active station within 25 km the CTA is `NotifyWhenStationOpens`; a
   `notify-me` call increments a `DemandSignal` row that holds no personal data.
-- API-7: inspection due dates follow registration type (private 3 + every 2 years,
+- API-8: inspection due dates follow registration type (private 3 + every 2 years,
   commercial yearly).
 - Unknown user district → `NotifyWhenStationOpens`.
 - Two readings fewer than 14 days apart → date-only reminder, no `dueKm`.
@@ -299,7 +327,7 @@ Writes, pushes, metrics recording (MR-12 fills in the `dispatchId` handling).
 - Handler tests: authorization, B2B CTA, flag off, `notify-me` stores no personal data.
 
 **Done when**
-`dotnet test` passes, with engine coverage ≥ 90% (SonarQube gate, X-3).
+`dotnet test` passes, with engine coverage ≥ 90% (SonarQube gate, X-6).
 
 ---
 
@@ -348,7 +376,7 @@ Mobile UI, admin defaults, metrics events (MR-12 adds them in the same handlers)
 - API-1: an authorized B2C user can create and update every input. Another user's vehicle
   is rejected. A B2B driver can add odometer readings, and an attempt to change a
   fleet-owned field or an interval override returns `403`.
-- A B2B driver whose fleet mode is `Off` gets `403` on `POST odometer-readings`; with
+- API-7: a B2B driver whose fleet mode is `Off` gets `403` on `POST odometer-readings`; with
   `Optional`/`MonthlyRequest` it succeeds.
 - Every cell of the spec §4 "Who can edit what" matrix is enforced, including B2B muayene
   date read-only when fleet-provided (`403`) and editable when not.
@@ -460,14 +488,15 @@ New UI, Sentry wiring and metrics (MR-12), SMS or e-mail.
   21:00, 08:59, 09:00), opt-out, and priority order.
 - A user with 3 due reminders gets 1 push, and the other 2 show up as `Bundled` in the feed.
 - A row is never sent twice, even with concurrent dispatchers.
-- The daily cap is enforced atomically: a single dispatcher instance (lock) or a DB unique
+- X-3: the daily cap is enforced atomically: a single dispatcher instance (lock) or a DB unique
   key per user per Istanbul day, so two runs cannot both send that user's push.
 - Each push carries an idempotency key (the dispatch ID); a crash after FCM accepted the
   message but before the status update does not resend it on the next run.
 - Monthly km request (fleet mode `MonthlyRequest`): at most **one** "Güncel kilometrenizi
   girin" push per driver per calendar month (unique outbox key `KMREQ` + month), and it
   **counts toward the 1-push-per-day cap** like any reminder. Queued by the MR-05 job only
-  for drivers of `MonthlyRequest` fleets; deep link opens the km entry sheet.
+  for drivers of `MonthlyRequest` fleets; payload `type: km_request` with the MR-02 odometer
+  deep link.
 - Eligibility is re-checked at send time: vehicle still assigned to the driver / owned by
   the user, and type not opted out — otherwise `Suppressed` with a reason.
 
@@ -511,7 +540,7 @@ that takes under 30 seconds.
   `missingInputs` contains `Km`. It never blocks.
 - The card is hidden when the flag is off.
 - B2B drivers whose fleet mileage mode is `Off` see **no km input** (setup sheet and soft
-  prompt hidden); the mode comes from the API (e.g. a `kmInputAllowed` field), never decided
+  prompt hidden); the mode comes from the API (`kmInputAllowed` from the MR-02 contract), never decided
   on the client.
 
 **Out of scope**
@@ -557,6 +586,9 @@ The primary CTA opens the right service screen with the vehicle preselected.
 **Scope (in)**
 - A named go_router route `/vehicles/:vehicleId/reminders/:reminderKey` with an optional
   `dispatchId`, and the reminder detail screen.
+- A named route `/vehicles/:vehicleId/odometer` (optional `dispatchId`) for the monthly km
+  request push: opens the km entry sheet from MR-07 and saves through
+  `POST odometer-readings`.
 - FCM tap handling for `getInitialMessage` (cold start) and `onMessageOpenedApp` (warm
   start), both routed through go_router.
 - CTA mapping from `cta.kind` and `cta.target` to existing routes with the vehicle
@@ -585,7 +617,8 @@ Mark-as-done (MR-09). New service screens.
 - Bell items for reminders open the same detail.
 
 **Tests to write**
-- Router tests: parsing the deep link, the logged-out redirect, the unknown-key fallback.
+- Router tests: parsing both deep links (reminder, odometer), the logged-out redirect, the
+  unknown-key fallback.
 - Widget tests for the CTA for each `cta.kind`.
 - An integration test (`integration_test/`) for cold start with a fake initial message, if
   the harness exists. Otherwise do the manual check in the PR.
@@ -754,8 +787,10 @@ no PII in logs.
 - Analytics events emitted **by the API** (not the clients), named per spec §7:
   `reminder_sent`, `reminder_opened`, `reminder_cta_tapped` (with `cta_kind`),
   `notify_me_requested`. They feed the admin funnel and demand table (MR-10/MR-11).
-- Conversion: a quote or booking for the same vehicle and service category within 14 days
-  of a `Sent` dispatch. Computed in the stats query (MR-10) or as a daily rollup.
+- Conversion (spec §8 north star): an in-app quote or booking for the same vehicle and
+  service category within 14 days **after a `reminder_cta_tapped`** for that reminder.
+  Taps with `cta_kind` `Info` (TÜVTÜRK link) or `NotifyWhenStationOpens` are excluded.
+  Denominator = reminders sent. Computed in the stats query (MR-10) or as a daily rollup.
 - Permission-revoked guardrail: record transitions of OS push permission from the existing
   device-token registration call, if it sends permission status. Otherwise list it under
   "Open questions".
@@ -773,7 +808,7 @@ Dashboards outside the admin stats. New third-party analytics SDKs.
   no PII (checked by a log-scrubbing unit test).
 - Each spec §8 metric can be computed from stored data. List the query for each one in the
   PR.
-- `reminder_sent`, `reminder_opened`, `reminder_cta_tapped` (with CTA kind) and
+- X-5: `reminder_sent`, `reminder_opened`, `reminder_cta_tapped` (with CTA kind) and
   `notify_me_requested` are emitted from the API with no PII.
 
 **Tests to write**
@@ -822,7 +857,7 @@ Production data, production pushes, load testing beyond one full-staging job run
 
 **Acceptance checks**
 - Every spec §7 checkbox is marked pass with evidence, or has a bug ticket linked.
-- CI is green and the SonarQube gate passes on all MR PRs (X-3).
+- CI is green and the SonarQube gate passes on all MR PRs (X-6).
 
 **Tests to write**
 None new. Bugs found here go into fix PRs, each with its own tests.

@@ -21,13 +21,15 @@ Read in order before making any changes:
 4. `docs/orchestration.md`
 5. The task entry in `docs/features/<feature>/tasks.md` and its `docs/features/<feature>/spec.md`
 
+Start only if the `Status` line in `tasks.md` says **Approved**. Otherwise stop and report that the task plan is awaiting PO sign-off.
+
 ### 2. Verify Dependencies Are Merged
 > **Where commands run:** every `git` / `gh` command in steps 2–6 runs in the **product
 > repo** for the task's layer (`cd ../api`, `../mobile` or `../admin`, or `git -C ../api …`).
 > Never branch, commit or open PRs in this workspace repo.
 
 - Check every task ID listed under `Depends on` for this task.
-- Verify in git (`git fetch origin main` and check `git log origin/main --grep="<DEP_ID>"` or `gh pr list --state merged --search "<DEP_ID>"`) that every dependency is merged into `main`.
+- Check each dependency in **its own** product repo (its layer in the `tasks.md` table), not the current task's repo: a mobile task can depend on an API task. E.g. `gh pr list -R <org>/api --state merged --search "MR-02"` or `git -C ../api log origin/main --grep="MR-02"` (after `git -C ../api fetch origin main`).
 - **If any dependency is not merged:** stop immediately, report which task ID is missing, and do not create a branch.
 
 ### 3. Create the Feature Branch

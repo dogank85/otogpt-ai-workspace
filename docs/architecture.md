@@ -90,7 +90,7 @@ sequenceDiagram
   Job->>DB: insert ReminderDispatch (Pending, ScheduledFor 09:00), unique key = idempotent
   Disp->>DB: claim due Pending rows (FOR UPDATE SKIP LOCKED)
   Disp->>Disp: apply cap 1/user/day, quiet hours 21–09, per-type opt-out
-  Disp->>FCM: send 1 push {type: reminder, deepLink, dispatchId}
+  Disp->>FCM: send 1 push {type: reminder, deepLink, dispatchId}, collapse key per reminder
   Disp->>DB: Sent / Bundled / Suppressed + bell feed entry
   FCM-->>App: push
   App->>App: go_router opens /vehicles/:vehicleId/reminders/:reminderKey
@@ -109,6 +109,10 @@ sequenceDiagram
 - **Push + deep links (MR-02, MR-08):** payload `{ type: "reminder", deepLink, dispatchId }`;
   deep link `otogpt://vehicles/{vehicleId}/reminders/{reminderKey}?dispatchId=…`, handled by a
   named go_router route on cold and warm start. `cta.kind` and `deepLink` are decided by the API.
+  Delivery is **at-most-once per reminder on our side** (the outbox row is claimed with
+  `FOR UPDATE SKIP LOCKED` before send), plus an **FCM collapse key per reminder** so a rare
+  duplicate replaces the earlier notification instead of stacking. FCM itself does not
+  guarantee exactly-once delivery.
 - **Admin (MR-10, MR-11):** edits `ReminderDefault` (audited) and reads aggregate-only stats
   through the API.
 - **Observability (MR-12):** Sentry captures job failures; logs use opaque IDs, no PII.

@@ -21,7 +21,7 @@ You are the Builder agent for OtoGPT. Implement task `{TASK_ID}` from `docs/feat
 > (`../api`, `../mobile` or `../admin`) — never in the workspace repo. Use the product
 > repo's `.github/pull_request_template.md` (or this workspace's copy).
 
-1. **Dependency check:** Confirm every task listed under `Depends on` for `{TASK_ID}` is already merged into `main`. If not, stop and report which task is unmerged.
+1. **Dependency check:** Confirm every task listed under `Depends on` for `{TASK_ID}` is merged into `main` **in that dependency's own product repo** (its layer in `tasks.md`; a mobile task can depend on an API task), e.g. `gh pr list -R <org>/api --state merged --search "MR-02"`. If not, stop and report which task is unmerged.
 2. **Branch:** Create and check out `feat/<task-id-lowercase>-<short-slug>` from an up-to-date `main`. One task = one branch = one PR.
 3. **Plan:** Before editing, list the exact files you will create/modify and confirm you stay strictly inside the task's layer (`api/`, `mobile/`, or `admin/`).
 4. **Build:** Implement `{TASK_ID}` with minimal, clean changes:

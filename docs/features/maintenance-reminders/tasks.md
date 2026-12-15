@@ -1,5 +1,7 @@
 # Tasks — Maintenance Reminders (Bakım hatırlatmaları)
 
+Status: **Plan ready — awaiting PO sign-off** (see [`docs/orchestration.md`](../../orchestration.md))
+
 Spec: [`spec.md`](spec.md) · Rules: [`/AGENTS.md`](../../../AGENTS.md) · Terms: [`glossary.md`](../../glossary.md)
 
 The v1 spec split into 14 tasks. Each task is **one branch and one PR in one product repo**
@@ -74,7 +76,7 @@ default rules from spec §4.
 
 **Context to read**
 - `AGENTS.md` §2–§4, `docs/features/maintenance-reminders/spec.md` §4, `docs/glossary.md`
-- `docs/architecture.md`, `docs/guardrails.md` (if present)
+- `docs/architecture.md`, `docs/guardrails.md`
 - Nearest existing feature in the product repo: the Insurance/Policy feature
   (`api/src/OtoGpt.Domain/**/Policy*`, its EF configuration and latest migration). Also
   read the Vehicle entity to see how vehicle ownership and B2C/B2B fleet links work.
@@ -684,7 +686,7 @@ Job failures reach Sentry, and every event needed for the spec §8 metrics is re
 no PII in logs.
 
 **Context to read**
-- Spec §7 cross-cutting, §8 · MR-05, MR-06 · `docs/guardrails.md` (if present)
+- Spec §7 cross-cutting, §8 · MR-05, MR-06 · `docs/guardrails.md`
 - Nearest existing feature in the product repo: the existing Sentry setup in `OtoGpt.Api`
   and any existing job, plus any analytics event pipeline. If there is one, also emit
   events there.
@@ -734,7 +736,7 @@ Dashboards outside the admin stats. New third-party analytics SDKs.
 Prove that the whole v1 flow works on staging with synthetic users and vehicles only.
 
 **Context to read**
-- The whole spec, especially §7 · every merged MR PR · `docs/guardrails.md` (if present)
+- The whole spec, especially §7 · every merged MR PR · `docs/guardrails.md`
 - Nearest existing feature in the product repo: existing staging seed scripts and QA
   checklists.
 
@@ -781,7 +783,7 @@ Prepare a safe, reversible production rollout. **A human flips the production fl
 agent only prepares it.
 
 **Context to read**
-- The MR-13 QA report · MR-02 flag wiring · `docs/guardrails.md` (if present)
+- The MR-13 QA report · MR-02 flag wiring · `docs/guardrails.md`
 - Nearest existing feature in the product repo: how earlier flags were rolled out
   (cohorts, per-user targeting).
 

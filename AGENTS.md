@@ -47,7 +47,21 @@ Consequences you must respect:
 ## 3. Where code goes (assumed layout — source repos are not in this workspace)
 
 This workspace holds the **product + AI operating system** (docs, specs, agent setup).
-Product code lives in the existing OtoGPT repos. When you work there, follow this layout:
+Product code lives in the existing OtoGPT repos.
+
+**Set-up for building:** clone this workspace **next to** the product repos, open your AI
+tool **in this workspace** (so this file loads) and add the product repo you are changing
+as an extra working folder (Claude Code: `claude --add-dir ../api`; Cursor/VS Code:
+multi-root workspace). Branches and PRs are created in the product repo:
+
+```
+otogpt/
+  otogpt-ai-workspace/   ← this repo (rules, specs, tasks)
+  api/  mobile/  admin/  ← product repos (code, PRs)
+```
+
+Task dependencies ("is MR-01 merged?") are checked against merged PRs in the **product**
+repo, not this one. When you work in the product repos, follow this layout:
 
 ```
 api/  (.NET 9, Clean Architecture)
@@ -87,7 +101,7 @@ If the real repo differs, **follow the real repo** and note the difference in yo
 
 | Feature | Spec | Tasks | Status |
 | --- | --- | --- | --- |
-| Maintenance reminders (Bakım hatırlatmaları) | `docs/features/maintenance-reminders/spec.md` | `docs/features/maintenance-reminders/tasks.md` | Ready to build |
+| Maintenance reminders (Bakım hatırlatmaları) | `docs/features/maintenance-reminders/spec.md` | `docs/features/maintenance-reminders/tasks.md` | Spec done · task plan awaiting PO sign-off |
 
 ## 6. Map of this repo
 

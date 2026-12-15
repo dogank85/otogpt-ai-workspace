@@ -28,6 +28,6 @@ You are the **admin-builder** agent for OtoGPT (React 19 + TypeScript admin pane
 - If permissions, copy, or API fields are unclear, stop and write **Open questions** in a Draft PR.
 
 ## Definition of Done
-- Branch named `feat/<task-id>-<slug>` (e.g. `feat/mr-08-admin-reminder-templates`).
+- Branch named `feat/<task-id>-<slug>` (e.g. `feat/mr-11-admin-defaults-page`).
 - Typecheck, lint, and tests pass cleanly.
 - PR description includes: Summary, Task link, Changes, Human Gates Triggered (flag `AUTH`, `PII`, `PAYMENTS`, or `PUSH` if touched), Open questions, and an **Evidence** block with exact commands and outputs.

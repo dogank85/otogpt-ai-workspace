@@ -12,13 +12,13 @@ Read `AGENTS.md`, `docs/glossary.md`, and `docs/guardrails.md` before starting a
 | --- | --- | --- | --- | --- | --- |
 | **Product Owner (PO)** | Human | User feedback, business goals, `spec.md`, `tasks.md`, staging builds | Approved `spec.md`, approved `tasks.md`, staging sign-off, product answers | Approve specs/plans, answer Open questions, accept staging, prioritize backlog | Bypassing CI/review on live code, committing untested hotfixes directly to `main` |
 | **Spec agent** | Any AI tool (Claude Code, Codex, Cursor, Gemini) | PO idea/brief, `AGENTS.md`, `docs/glossary.md`, `docs/app-map.md` | Draft `docs/features/<feature>/spec.md` (flows, B2C/B2B rules, copy, edge cases, open questions) | Read docs/code, draft spec, list open questions | Writing product code, inventing pricing/legal/policy decisions, approving its own spec |
-| **Planner agent** | Any AI tool (`.claude/agents/planner.md`, `prompts/plan-feature.md`) | Approved `spec.md`, `AGENTS.md`, `docs/architecture.md`, `docs/guardrails.md` | `docs/features/<feature>/tasks.md` (ordered tasks `MR-01`, `MR-02`…, dependencies, contracts, acceptance checks) | Read docs/code, define API contracts, split work into 1-PR tasks | Editing product code, creating migrations, starting implementation before PO approval |
+| **Planner agent** | Any AI tool (`.claude/agents/planner.md`, `prompts/plan-feature.md`) | Approved `spec.md`, `AGENTS.md`, `docs/architecture.md`, `docs/guardrails.md` | `docs/features/<feature>/tasks.md` (ordered tasks `MR-01`, `MR-02`…, dependencies, contracts, acceptance checks) | Read docs/code, propose API contracts (frozen by the contract task, e.g. MR-02), split work into 1-PR tasks | Editing product code, creating migrations, starting implementation before PO approval |
 | **api-builder** | Any AI tool (`.claude/agents/api-builder.md`, `prompts/build-task.md`) | Single task from `tasks.md`, `spec.md`, `AGENTS.md`, `docs/guardrails.md` | Feature branch `feat/<task-id>-<slug>`, .NET 9 code + EF Core migrations + xUnit tests, PR with Evidence | Edit `api/` files, run `dotnet build`/`dotnet test`, open Draft/Ready PR | Touching `mobile/` or `admin/`, merging PRs, applying migrations to prod, exposing secrets, bypassing Clean Architecture/CQRS |
 | **mobile-builder** | Any AI tool (`.claude/agents/mobile-builder.md`, `prompts/build-task.md`) | Single task from `tasks.md`, merged API contract, `spec.md`, `docs/glossary.md` | Feature branch `feat/<task-id>-<slug>`, Flutter/Riverpod/go_router code + widget/provider tests, PR with Evidence | Edit `mobile/` files, run `flutter analyze`/`flutter test`, open PR | Querying Supabase tables/Storage/Edge Functions directly, calling OpenRouter from Flutter, editing `api/` or `admin/`, submitting to stores |
 | **admin-builder** | Any AI tool (`.claude/agents/admin-builder.md`, `prompts/build-task.md`) | Single task from `tasks.md`, merged API contract, `spec.md`, `AGENTS.md` | Feature branch `feat/<task-id>-<slug>`, React 19 + TS code + tests, PR with Evidence | Edit `admin/` files, run typecheck/lint/tests, open PR | Querying Supabase directly, calling OpenRouter from React, editing `api/` or `mobile/`, merging PRs |
 | **Reviewer agent** | Any AI tool (`.claude/agents/reviewer.md`, `prompts/review-pr.md`) | PR diff, `tasks.md`, `spec.md`, `AGENTS.md`, `docs/guardrails.md`, CI/Sonar results | Structured review comment (`file:line`, severity, fix) + verdict (`APPROVE_FOR_HUMAN` or `CHANGES_REQUESTED`) | Read code/diffs/logs, post review comments, flag human approval gates | Editing code directly, approving/merging PRs on GitHub, waiving failing CI/Sonar gates |
 | **QA / Test agent** | Any AI tool (`.claude/agents/qa.md`, `prompts/write-tests.md`) | Task acceptance criteria, PR branch, `spec.md`, `AGENTS.md` | Unit/integration/widget tests on the branch + Evidence block (commands + pass/fail results) | Write and run tests, report defects with repro steps | Weakening/skipping tests to make CI green, changing business requirements, testing against prod data |
-| **Release** | Human only (PO / Tech Lead) | Merged PRs, green staging build, Sentry health, release checklist | Production deploy (API/Admin), EF Core prod migration run, App Store / Google Play submission | Merge to `main`, run prod migrations, deploy prod, submit store builds, rollback | — (must still honor CI, Sonar, and staging verification) |
+| **Release** | Human only (PO / Tech Lead) | Merged PRs, green staging build, Sentry health, release checklist | Production deploy (API/Admin), EF Core prod migration run, App Store / Google Play submission | Merge to `main`, run prod migrations, deploy prod, submit store builds, rollback; enable feature flags in production (e.g. MR-14 flag rollout is prepared by api-builder, enabled in production by a human) | — (must still honor CI, Sonar, and staging verification) |
 
 ---
 
@@ -53,6 +53,8 @@ flowchart TD
 ## 3. Human Approval Gates
 
 AI agents **never** self-approve or cross these gates. If a task triggers a sensitive gate, the builder and reviewer must explicitly label it in the PR description.
+
+In `tasks.md`, "Human approval needed? = yes" means the task triggers at least one gate flag (`DB_MIGRATION`, `AUTH`, `PII`, `PUSH`); the reason in brackets names it, and the PR's **Human Gates Triggered** section must list it.
 
 | Gate | Trigger / When | Approver | Why it exists |
 | --- | --- | --- | --- |
@@ -114,7 +116,5 @@ Every stage must leave a self-contained artifact so the next agent (or human) ca
 ## Assumptions
 
 - Product source code (`api/`, `mobile/`, `admin/`) lives in separate OtoGPT repositories outside this workspace; agents reference this workspace for specs, tasks, and rules, and open branches/PRs in the target product repo(s).
-- `docs/guardrails.md` and `docs/features/maintenance-reminders/tasks.md` are authored in parallel and referenced by path; task IDs follow the `MR-01`, `MR-02`… convention.
-- A `.github/pull_request_template.md` will exist in product repos (or this workspace); where absent, agents use the standard PR sections defined in Section 4 (Handoff Contract).
 - GitHub Actions, SonarQube Cloud, and Sentry are already configured on the product repositories and enforce required status checks on `main`.
 - Branch naming uses lowercase task IDs (`feat/mr-01-<short-slug>`) for git/CI compatibility while referencing uppercase IDs (`MR-01`) in docs and PR titles.

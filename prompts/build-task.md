@@ -17,6 +17,10 @@ You are the Builder agent for OtoGPT. Implement task `{TASK_ID}` from `docs/feat
 7. The nearest existing feature in the same layer (`api/`, `mobile/`, or `admin/`) — copy its patterns.
 
 ## Steps
+> Run every `git` / `gh` command in the **product repo** for the task's layer
+> (`../api`, `../mobile` or `../admin`) — never in the workspace repo. Use the product
+> repo's `.github/pull_request_template.md` (or this workspace's copy).
+
 1. **Dependency check:** Confirm every task listed under `Depends on` for `{TASK_ID}` is already merged into `main`. If not, stop and report which task is unmerged.
 2. **Branch:** Create and check out `feat/<task-id-lowercase>-<short-slug>` from an up-to-date `main`. One task = one branch = one PR.
 3. **Plan:** Before editing, list the exact files you will create/modify and confirm you stay strictly inside the task's layer (`api/`, `mobile/`, or `admin/`).

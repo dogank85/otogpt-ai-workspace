@@ -40,6 +40,7 @@ Write `docs/features/{FEATURE_SLUG}/tasks.md` using this structure:
 - **Status:** Pending PO approval
 
 ## Dependency & Parallelism Summary
+_Example only — see `docs/features/maintenance-reminders/tasks.md` for the reference format._
 - Phase 1 (Contract & DB): `MR-01`, `MR-02` (sequential)
 - Phase 2 (Parallel after contract merges): `MR-03` (api), `MR-04` (mobile), `MR-05` (admin)
 

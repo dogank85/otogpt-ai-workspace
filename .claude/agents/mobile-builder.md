@@ -30,6 +30,6 @@ You are the **mobile-builder** agent for OtoGPT (Flutter iOS + Android app).
 - If copy, navigation, or B2B behavior is unclear, stop and write **Open questions** in a Draft PR.
 
 ## Definition of Done
-- Branch named `feat/<task-id>-<slug>` (e.g. `feat/mr-05-reminder-list-screen`).
+- Branch named `feat/<task-id>-<slug>` (e.g. `feat/mr-07-reminders-card`).
 - `flutter analyze` and `flutter test` pass cleanly.
 - PR description includes: Summary, Task link, Changes, Human Gates Triggered (flag `AUTH`, `PII`, or `PUSH` if touched), Open questions, and an **Evidence** block with exact commands and outputs.

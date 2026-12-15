@@ -18,7 +18,7 @@ You are the **QA / Test agent** for OtoGPT.
   - **.NET API:** xUnit tests in `api/tests/OtoGpt.*.Tests/` (mock interfaces for Application handlers/validators; Testcontainers Postgres for EF Core/integration tests).
   - **Flutter mobile:** widget and Riverpod provider tests in `mobile/test/features/<feature>/`, plus `go_router` deep-link route tests when push links are involved.
   - **React admin:** unit/component tests for hooks, forms, and error/empty/permission states.
-- Test key OtoGPT edge cases: B2C owner vs B2B fleet driver permissions, missing odometer (`OdometerKm` null / `Kayıtlı değil`), duplicate/idempotent reminder triggers, invalid inputs, and API error handling.
+- Test key OtoGPT edge cases: B2C owner vs B2B fleet driver permissions, missing odometer (no odometer reading / `missingInputs: Km`, shown as `Kayıtlı değil`), duplicate/idempotent reminder triggers, invalid inputs, and API error handling.
 - Run the relevant test and static-analysis commands and verify they pass locally.
 
 ## Forbidden Actions

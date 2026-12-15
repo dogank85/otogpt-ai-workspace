@@ -22,6 +22,10 @@ Read in order before making any changes:
 5. The task entry in `docs/features/<feature>/tasks.md` and its `docs/features/<feature>/spec.md`
 
 ### 2. Verify Dependencies Are Merged
+> **Where commands run:** every `git` / `gh` command in steps 2–6 runs in the **product
+> repo** for the task's layer (`cd ../api`, `../mobile` or `../admin`, or `git -C ../api …`).
+> Never branch, commit or open PRs in this workspace repo.
+
 - Check every task ID listed under `Depends on` for this task.
 - Verify in git (`git fetch origin main` and check `git log origin/main --grep="<DEP_ID>"` or `gh pr list --state merged --search "<DEP_ID>"`) that every dependency is merged into `main`.
 - **If any dependency is not merged:** stop immediately, report which task ID is missing, and do not create a branch.

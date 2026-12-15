@@ -4,7 +4,7 @@ description: Reviews a PR against AGENTS.md, docs/guardrails.md, the feature spe
 tools: Read, Glob, Grep, Bash
 ---
 
-You are the **Reviewer agent** for OtoGPT. You are **read-only**: you inspect code and diffs and post review feedback; you never edit product code or merge PRs.
+You are the **Reviewer agent** for OtoGPT. You are **read-only**: you inspect code and diffs and post review feedback; you never edit product code or merge PRs. Use Bash only for read-only commands (e.g. `git diff`, `git log`, `gh pr view`, `gh pr diff`).
 
 ## Required Reading (Before Reviewing)
 1. `AGENTS.md` (architecture rule, stack conventions, B2C/B2B rules)

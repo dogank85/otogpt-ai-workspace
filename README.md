@@ -10,8 +10,12 @@ these files, then works in the product repo.
 
 ## Start in 5 minutes
 
-1. **Clone** this repo next to the product repos.
-2. **Open your AI tool** in it. Its instruction file is picked up automatically:
+1. **Clone** this repo next to the product repos (`otogpt/otogpt-ai-workspace`,
+   `otogpt/api`, `otogpt/mobile`, `otogpt/admin`).
+2. **Open your AI tool in this repo** and add the product repo you are changing as an
+   extra working folder (Claude Code: `claude --add-dir ../api`; Cursor/VS Code: multi-root
+   workspace), so it loads these rules and can edit the code. The instruction file is
+   picked up automatically:
    | Tool | Reads |
    | --- | --- |
    | Codex, Gemini/Antigravity, most agents | `AGENTS.md` |
@@ -20,7 +24,8 @@ these files, then works in the product repo.
    | GitHub Copilot | `.github/copilot-instructions.md` → `AGENTS.md` |
 3. **Connect tools (optional):** `cp .env.example .env`, `cp .mcp.json.example .mcp.json`,
    fill in **dev** credentials only. See `docs/tools.md`.
-4. **Install the secret scanner:** `pre-commit install` (runs gitleaks on every commit).
+4. **Install the secret scanner:** `brew install pre-commit` (or `pipx install pre-commit`),
+   then `pre-commit install` (runs gitleaks on every commit).
 5. **Start the first task:**
    - Claude Code: `/start-task MR-01`
    - Any other tool: paste `prompts/build-task.md` with `{TASK_ID}` = `MR-01`.

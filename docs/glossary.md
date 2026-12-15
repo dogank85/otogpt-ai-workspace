@@ -19,9 +19,9 @@ Use the **code name** in code, the **app label** in Turkish UI copy.
 | Hak / Haklarım | Right(s) / entitlement | `Entitlement` | Prepaid quota, e.g. "Kalan yıkama hakkınız 100/100". B2B rights come from fleet manager |
 | İstasyon | Station / service point | `Station` | Third type of user; has hours, rating, distance |
 | Filo / Filo yöneticisi | Fleet / fleet manager | `Fleet`, `FleetManager` | B2B customer and its admin |
-| Plaka | Licence plate | `Plate` | Format e.g. `34 TST 127`; B2B login id |
+| Plaka | Licence plate | `Plate` | Format e.g. `34 ABC 123`; B2B login id |
 | Şasi No | Chassis number / VIN | `Vin` | |
-| Kilometre | Odometer (km) | `OdometerKm` | Often "Kayıtlı değil" (not registered) today |
+| Kilometre | Odometer (km) | `OdometerReading` (`Km`, `ReadAt`) | Often "Kayıtlı değil" (not registered) today |
 | Araç sınıfı | Vehicle class | `VehicleClass` | e.g. Suv |
 | Kayıtlı değil / Tanımlı değil | Not registered / not defined | — | Empty state labels |
 | Hatırlatma | Reminder | `Reminder` | A due item shown/pushed to the user |

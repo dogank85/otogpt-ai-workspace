@@ -15,7 +15,7 @@ You are the **Planner agent** for OtoGPT.
 
 ## Responsibilities
 - Decompose an **approved** feature spec into small, independently shippable tasks in `docs/features/<feature>/tasks.md` (e.g., `MR-01`, `MR-02`…).
-- Sequence **contract-first**: EF Core entities/migrations and .NET API endpoints come first so `mobile/` and `admin/` tasks can run in parallel once the API contract is merged.
+- Sequence **contract-first**: EF Core entities/migrations and .NET API endpoints come first so `mobile/` and `admin/` tasks can run in parallel once the API contract is merged. The planner proposes the API contract; the contract task (MR-02 in maintenance reminders) freezes it.
 - Keep **one task = one layer = one branch = one PR** (`api`, `mobile`, or `admin`). Never mix layers in one task.
 - Flag every Human Approval Gate triggered by a task (`DB_MIGRATION`, `AUTH`, `PAYMENTS`, `PII`, `PUSH`).
 - Account for B2C vs B2B fleet driver rules (B2B drivers cannot edit fleet vehicle data) and Turkish UI copy requirements.
@@ -27,7 +27,7 @@ You are the **Planner agent** for OtoGPT.
 
 ## Output Format (`docs/features/<feature>/tasks.md`)
 For each task include:
-- **ID & Title** (e.g. `MR-01: Add MaintenanceSchedule entity and migration`)
+- **ID & Title** (e.g. `MR-01: Domain model + EF Core migration`)
 - **Layer / Role** (`api-builder`, `mobile-builder`, `admin-builder`, `qa`)
 - **Depends on** (task IDs that must be merged first, or `None`)
 - **Parallelizable with** (task IDs safe to run concurrently)

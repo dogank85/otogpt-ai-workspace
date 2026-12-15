@@ -85,7 +85,7 @@ flowchart LR
 | MR-11 | Admin defaults + demand-signal page | admin | MR-02 | MR-03–MR-10, MR-12 | no |
 | MR-12 | Observability: Sentry + §8 metrics events | api | MR-03, MR-04, MR-05, MR-06, MR-10 | MR-07–MR-09, MR-11 | no |
 | MR-13 | End-to-end QA on staging with synthetic data | qa | MR-04, MR-09, MR-10, MR-11, MR-12 | — | **yes** (staging pushes go to test devices only) |
-| MR-14 | Feature flag rollout (`maintenance_reminders_enabled`) | infra | MR-13 | — | **yes** (production enable is human-only) |
+| MR-14 | Feature flag rollout (`maintenance_reminders_enabled`) | api | MR-13 | — | **yes** (production enable is human-only) |
 
 ---
 
@@ -105,9 +105,12 @@ default rules from spec §4.
 **Scope (in)**
 - `ReminderType` enum: `InsuranceTraffic`, `InsuranceKasko`, `Inspection`,
   `PeriodicMaintenance`, `OilChange`, `TireSeasonal`.
-- `VehicleReminderInput` (1:1 with Vehicle): `LastServiceDate`, `LastServiceKm?`,
-  `LastOilChangeDate`, `LastOilChangeKm?`, `NextInspectionDate`, nullable per-vehicle
-  interval overrides, `UpdatedAt`, `UpdatedByUserId`.
+- `VehicleReminderInput` keyed by **(VehicleId, UserId)** — a B2B driver's own inputs do not
+  carry over to the next driver after reassignment: `LastServiceDate`,
+  `LastServiceOdometerReadingId?`, `LastOilChangeDate`, `LastOilChangeOdometerReadingId?`,
+  `NextInspectionDate`, nullable per-vehicle interval overrides (B2C only), `UpdatedAt`.
+  **No km columns** — last-service/oil km come from the referenced `OdometerReading`
+  (km has one home).
 - `OdometerReading`: `Id`, `VehicleId`, `Km`, `ReadAt`, `Source` (`User` in v1),
   `CreatedByUserId`.
 - `ReminderDefault` (one row per type; Inspection has one row per registration type,
@@ -117,7 +120,12 @@ default rules from spec §4.
   then 24 months, commercial 12 months; lead 30/7 days).
 - `FleetMileageSetting` (spec §4 "Fleet mileage collection"): `FleetId`, `Mode`
   (`Off` default | `Optional` | `MonthlyRequest`), `UpdatedAt`, `UpdatedBy`. No row = `Off`.
-  `ReminderDispatch.LeadTime` also allows `KMREQ` (monthly km request).
+  `ReminderDispatch.LeadTime` also allows `KMREQ` (monthly km request), with
+  `ReminderKey` = `KmRequest:YYYY-MM` (one per driver per month via the unique index).
+  `ReminderDispatch.Status` adds `Sending` and `Unknown` (MR-06 send claim).
+- `StationSubscription` (notify-me, option A): `Id`, `UserId`, `ServiceCategory`,
+  `District`, `CreatedAt`, `ClosedAt?`. Unique open subscription per (user, service,
+  district). Cascades on account deletion.
 - `DemandSignal` (supply rule, spec §4): `ServiceCategory`, `District`, `Week` (or date),
   `Count`. **No user, vehicle or device column** — aggregate only. Unique on
   `(ServiceCategory, District, Week)` so writes are upserts.
@@ -198,8 +206,11 @@ build against it now. Register the `maintenance_reminders_enabled` flag.
   - `POST /vehicles/{vehicleId}/reminders/{reminderKey}/complete` with `{ completedAt?, km? }`
   - `GET` and `PUT /me/reminder-preferences`
   - `POST /reminders/events` with `{ dispatchId?, reminderKey, kind: CtaTapped }`
-  - `POST /vehicles/{vehicleId}/reminders/{reminderKey}/notify-me` (stores a demand signal;
-    the server derives service and district — the client sends nothing else)
+  - `POST /vehicles/{vehicleId}/reminders/{reminderKey}/notify-me` and
+    `POST /services/{service}/notify-me` (from the Bakım/Lastik tabs and map filters): both
+    create a `StationSubscription` and +1 the aggregate `DemandSignal`; the server derives
+    district — the client sends nothing else
+  - FCM payload `type: "station_opened"` for the one-time "Bölgenizde … istasyonu açıldı" push
   - `GET` and `PUT /admin/reminder-defaults`, `GET /admin/reminder-stats?from&to`,
     `GET /admin/demand-signals?from&to` (service × district counts)
   - `GET` and `PUT /admin/fleets/{fleetId}/mileage-setting` with
@@ -280,8 +291,9 @@ Calculate each vehicle's reminders and implement the two `GET` endpoints.
   offering that service within 25 km of the user's district (see notes below). If none, return
   `cta.kind = NotifyWhenStationOpens`. Insurance (online quote) and muayene (TÜVTÜRK) skip
   the check.
-- The `notify-me` command handler: upserts `DemandSignal` (+1 for service × district).
-  Idempotent per user/reminder/week is not required in v1 — note duplicates as accepted.
+- The `notify-me` command handlers (reminder and service level): create or keep the user's
+  open `StationSubscription` (idempotent) and upsert `DemandSignal` (+1 for service ×
+  district) — the aggregate holds no personal data.
 - **Build insurance first:** land and test the insurance path before the other types.
 - Query handlers for the list and detail endpoints. Both enforce the existing vehicle-access
   rule.
@@ -356,8 +368,10 @@ per-type push opt-out.
   - Fleet mileage mode: a B2B driver may add odometer readings only if their fleet's
     `FleetMileageSetting.Mode` is `Optional` or `MonthlyRequest`; with `Off` → `403`.
 - Mark-as-done writes a `ReminderCompletion`. If a km value is given, it also adds an
-  `OdometerReading`. For service and oil reminders it updates the matching "last" date/km
-  so the next cycle is calculated (spec §5.5).
+  `OdometerReading`. For service and oil reminders it updates the matching "last" date and
+  odometer-reading reference so the next cycle is calculated (spec §5.5).
+- Inputs are read and written for (vehicle, current user); after a B2B reassignment the new
+  driver starts with empty inputs.
 
 **Out of scope**
 Mobile UI, admin defaults, metrics events (MR-12 adds them in the same handlers).
@@ -477,8 +491,14 @@ New UI, Sentry wiring and metrics (MR-12), SMS or e-mail.
 
 **Implementation notes**
 - Transient FCM errors are retried by the next dispatcher run. Invalid tokens are cleared,
-  following the existing token cleanup pattern. Never send twice for one outbox row: update
-  the status in the same transaction as the claim (`FOR UPDATE SKIP LOCKED`).
+  following the existing token cleanup pattern. Never send twice for one outbox row:
+  claim it (`FOR UPDATE SKIP LOCKED`), set `Status = Sending` and **commit before calling
+  FCM**; then set `Sent`/`Failed`. Recovery: a row left in `Sending` (crash or uncertain
+  result) is marked `Unknown` and is **not resent** within the collapse window.
+- Station-opened push: when an active station for a service opens in a district (existing
+  station activation event or a daily check), send **one** push "Bölgenizde … istasyonu
+  açıldı" to each open `StationSubscription` there (still under the daily cap and quiet
+  hours), then close the subscription.
 - Push copy is Turkish, with English if API i18n exists. The copy goes in a resource file
   and needs PO sign-off (put it under "Open questions" in the PR).
 - The notification payload contains no PII beyond what the existing pushes already send.
@@ -487,7 +507,10 @@ New UI, Sentry wiring and metrics (MR-12), SMS or e-mail.
 - API-4: a separate unit test for each rule: cap, quiet hours at both boundaries (20:59,
   21:00, 08:59, 09:00), opt-out, and priority order.
 - A user with 3 due reminders gets 1 push, and the other 2 show up as `Bundled` in the feed.
-- A row is never sent twice, even with concurrent dispatchers.
+- A row is never sent twice, even with concurrent dispatchers; a crash between the
+  `Sending` commit and the FCM result leaves `Unknown`, not a resend.
+- A newly opened station sends one push per open subscription in that district and closes
+  it; a second run sends nothing.
 - X-3: the daily cap is enforced atomically: a single dispatcher instance (lock) or a DB unique
   key per user per Istanbul day, so two runs cannot both send that user's push.
 - Each push carries an idempotency key (the dispatch ID); a crash after FCM accepted the
@@ -843,7 +866,7 @@ Prove that the whole v1 flow works on staging with synthetic users and vehicles 
   quiet hours, idempotent rerun, admin edit with audit, stats counts, Sentry event,
   supply-rule "notify me" + demand signal in admin, muayene private vs commercial. Run the
   insurance checks first.
-- Write `docs/features/maintenance-reminders/qa-report.md` in this workspace: pass/fail per
+- Write `docs/maintenance-reminders/qa-report.md` in the **product repo** (not this workspace): pass/fail per
   §7 item, with evidence links.
 
 **Out of scope**
@@ -889,7 +912,7 @@ agent only prepares it.
   enable) and list it in the runbook.
 - Check that turning the flag off stops new outbox rows and sends within one dispatcher
   cycle (kill switch) and hides the mobile card.
-- A rollout runbook, `docs/features/maintenance-reminders/rollout.md`: the steps, which
+- A rollout runbook, `docs/maintenance-reminders/rollout.md` in the **product repo**: the steps, which
   §8 metrics to watch per stage, rollback triggers (opt-out above 5%, permission revocations
   above baseline, Sentry job failures), and who approves each stage.
 - Mobile release notes: whether the client code ships in a store build or is already
@@ -930,7 +953,7 @@ enable is handed to a human.
 4. **B2B permissions.** "Fleet-owned vehicle fields" means vehicle master data (plate, VIN,
    class, and so on). B2B drivers can set reminder dates, add odometer readings and mark
    reminders done for their assigned vehicle, but cannot set per-vehicle interval
-   overrides. This needs PO confirmation.
+   overrides. Odometer entry is allowed only when the fleet's mileage mode is not `Off`.
 5. **Insurance.** Insurance reminders cannot be marked done. Renewal shows up through the
    existing policy data.
 6. **Overdue reminders.** v1 sends no push for overdue reminders. They show only in-app as

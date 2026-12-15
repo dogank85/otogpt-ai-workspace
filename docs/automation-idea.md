@@ -13,7 +13,7 @@ flowchart LR
   T["Cron: Monday 08:00 Europe/Istanbul"] --> A["HTTP: .NET API<br/>GET /admin/demand-signals?from&to<br/>GET /admin/reminder-stats?from&to"]
   A -->|ok| C["Code node: week-over-week change,<br/>top 10 districts per service"]
   A -->|error| X["Alert #ops — no partial post"]
-  C --> L["OpenRouter LLM node:<br/>5 Turkish bullets from aggregates"]
+  C --> L[".NET API summary endpoint<br/>(OpenRouter server-side):<br/>5 Turkish bullets from aggregates"]
   L --> P["Post to partnerships Slack/Teams"]
   C --> S["Append rows to Google Sheet"]
   P --> H["Human review — nobody is contacted automatically"]
@@ -27,8 +27,9 @@ flowchart LR
    Both endpoints come from task MR-10 in `docs/features/maintenance-reminders/tasks.md`.
 3. **Compute:** a code node calculates the week-over-week change and the top 10 districts
    per service (Bakım, Lastik, …).
-4. **Summarize:** one OpenRouter LLM call writes a 5-bullet Turkish summary — "where to
-   sign stations next" — from the aggregate table only.
+4. **Summarize:** n8n calls an internal .NET API endpoint that makes one OpenRouter call
+   (OpenRouter stays server-side in the API, per the guardrails) and returns a 5-bullet
+   Turkish summary — "where to sign stations next" — from the aggregate table only.
 5. **Deliver:** post the summary + table to the partnerships Slack/Teams channel and append
    the rows to a Google Sheet (history for trends).
 6. **Human decides.** The report is advice; no station, user or partner is contacted by

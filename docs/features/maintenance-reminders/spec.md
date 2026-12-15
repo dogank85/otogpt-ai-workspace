@@ -57,11 +57,15 @@ it is fulfilled online (no station needed).
 **Supply rule (never send users to an empty list):** before showing a station CTA, the API
 checks for an active station offering that service within 25 km of the user's district (see §4 "Location for
 the supply rule"). If none, the CTA becomes **"Yakınımda istasyon açılınca haber ver"** (notify me when
-one opens) and the request is stored as a **demand signal** (service × district) that the
+one opens). The API stores two things: a **subscription** (user, service, district) so the
+promise is kept — when an active station opens in that district, subscribers get **one**
+push ("Bölgenizde bakım istasyonu açıldı") and the subscription closes; it is deleted with
+the account — and an aggregate **demand signal** (service × district) that the
 partnerships team sees in the admin panel. Reminders then double as data for where to sign
 new stations.
 
-**Same rule outside reminders (quick win for the soft launch):** when the Bakım or Lastik
+**Same rule outside reminders (separate quick win, not part of MR-01…MR-14; uses the
+service-level notify-me endpoint):** when the Bakım or Lastik
 tab, or a map filter, has no active station near the user, show an honest empty state
 instead of an empty map — **"Bakım hizmeti bölgenizde çok yakında. İstasyonlar açıldığında
 size haber verelim." [Haber ver]** — using the same supply check and demand signal. One
@@ -149,8 +153,9 @@ API (.NET)
       the API, with unit tests for each rule.
 - [ ] Policy expiry reminders use existing policy data; no duplicate policy storage.
 - [ ] Supply rule: a station CTA is returned only if an active station for that service
-      exists within 25 km; otherwise the CTA is "notify me" and a demand signal
-      (service × district, no personal data) is stored.
+      exists within 25 km; otherwise the CTA is "notify me", which stores a per-user
+      subscription (user, service, district) and an aggregate demand signal; when a station
+      opens in that district, each subscriber gets one push and the subscription closes.
 - [ ] Fleet mileage collection mode (`Off` / `Optional` / `MonthlyRequest`) is stored per
       fleet, editable by admins; `MonthlyRequest` sends at most one km-request push per
       driver per month (within the daily cap); `Off` hides km input for that fleet's drivers.
